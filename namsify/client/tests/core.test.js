@@ -15,3 +15,6 @@ test('archive rejects restricted items and non-MP3 or private files',()=>{const 
 import {estimateTempo,suggestPreset,relevant} from '../src/smartAudio.js';
 test('smart audio suggests genre presets and rejects silence',()=>{assert.equal(suggestPreset('Hip Hop'),'Bass boost');assert.equal(suggestPreset('Jazz'),'Late night');assert.equal(estimateTempo(new Float32Array(16000),1000),null);assert.ok(relevant({title:'Song',artist:'Artist',genre:'pop'},'artist song'));assert.equal(relevant({title:'Other',artist:'Artist'},'song'),false)});
 test('tempo estimator detects a synthetic 120 BPM pulse train',()=>{const rate=1000,s=new Float32Array(rate*20);for(let i=0;i<s.length;i+=500)s.fill(.8,i,Math.min(i+20,s.length));assert.ok(Math.abs(estimateTempo(s,rate).bpm-120)<=2)});
+
+import {queryPlan,matchTrack,normalize} from '../src/regionalSearch.js';
+test('regional search preserves Indic marks and expands aliases',()=>{assert.equal(queryPlan('ਪੰਜਾਬੀ').region.id,'punjabi');assert.equal(queryPlan('हरियाणवी').region.id,'haryanvi');assert.equal(queryPlan('Haryanavi songs').region.id,'haryanvi');assert.equal(normalize('पंजाबी'),'पंजाबी');assert.ok(matchTrack({title:'Track',artist:'Diljit Dosanjh'},'Punjabi'));assert.ok(matchTrack({title:'हरियाणवी गीत'},'Haryanvi'));assert.equal(matchTrack({title:'Jazz',artist:'Other'},'Haryanvi'),false)});

@@ -1,12 +1,22 @@
 import {search as audiusSearch} from './musicApi.js';
 import {archiveSearch,resolveArchive} from './archiveApi.js';
-const words=s=>String(s||'').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
-export function relevant(t,q){const text=words(t.title+' '+t.artist+' '+t.genre).join(' ');const tokens=words(q);return tokens.length>0&&tokens.every(w=>text.includes(w))}
+import {queryPlan,matchTrack} from './regionalSearch.js';
+export const relevant=matchTrack;
 export async function unifiedSearch(q,signal){
- let primary=[],failed=false;try{primary=await audiusSearch(q,signal)}catch(e){if(signal?.aborted)throw e;failed=true}
- if(primary.length)return primary;
- if(signal?.aborted)return [];
- try{const collections=await archiveSearch(q,signal);const candidates=await Promise.allSettled(collections.slice(0,3).map(x=>resolveArchive(x.id,signal)));const result=candidates.flatMap(x=>x.status==='fulfilled'?x.value:[]).filter(t=>relevant(t,q));return [...new Map(result.map(t=>[t.id,t])).values()].slice(0,30)}catch(e){if(signal?.aborted)throw e;if(failed)throw Error('Music providers unavailable. Try again.');return []}
+ const plan=queryPlan(q);if(!plan.terms[0])return [];
+ const seen=new Map();let available=false;
+ for(const term of plan.terms){
+  if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+  try{const found=await audiusSearch(term,signal);available=true;for(const t of found)if(matchTrack(t,q))seen.set(t.id,t)}catch(e){if(signal?.aborted)throw e}
+  if(seen.size>=20)break;
+ }
+ if(seen.size<10)for(const term of plan.terms.slice(0,2)){
+   if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+   try{const collections=await archiveSearch(term,signal);available=true;const resolved=await Promise.allSettled(collections.slice(0,2).map(x=>resolveArchive(x.id,signal)));for(const r of resolved)if(r.status==='fulfilled')for(const t of r.value)if(matchTrack(t,q))seen.set(t.id,t)}catch(e){if(signal?.aborted)throw e}
+   if(seen.size>=15)break;
+ }
+ if(!available&&!seen.size)throw Error('Music search is temporarily unavailable. Please try again.');
+ return [...seen.values()].slice(0,40)
 }
 export function suggestPreset(genre){const g=String(genre||'').toLowerCase();if(/hip.?hop|rap|edm|dance|electronic|trap|bass|dubstep|club/.test(g))return 'Bass boost';if(/podcast|vocal|acoustic|folk|speech/.test(g))return 'Vocal';if(/ambient|sleep|lo.?fi|classical|jazz/.test(g))return 'Late night';return 'Flat'}
 export function estimateTempo(samples,rate){

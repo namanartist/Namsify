@@ -1,13 +1,11 @@
-import React,{useEffect,useRef,useState} from 'react';
-import {Globe,ArrowUpRight,Search} from 'lucide-react';
-import {searchRecordings,artistName} from './musicBrainz';
-function links(q){const e=encodeURIComponent(q);return [['YouTube Music','https://music.youtube.com/search?q='+e],['Spotify','https://open.spotify.com/search/'+e],['Apple Music','https://music.apple.com/in/search?term='+e]]}
-export default function GlobalCatalog({query}){
- const [items,setItems]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[searched,setSearched]=useState(false);const ctrl=useRef(null);
- useEffect(()=>{ctrl.current?.abort();setItems([]);setBusy(false);setError('');setSearched(false);return()=>ctrl.current?.abort()},[query]);
- async function load(){if(!query.trim()||busy)return;ctrl.current?.abort();const c=new AbortController();ctrl.current=c;setBusy(true);setError('');setSearched(true);try{
-  const recordings=await searchRecordings(query,c.signal);if(!c.signal.aborted)setItems(recordings);
- }catch(e){if(!c.signal.aborted)setError(e.message)}finally{if(!c.signal.aborted)setBusy(false)}}
+import React,{useEffect,useState} from 'react';
+import {Music2,Lock} from 'lucide-react';
+import {searchRecordings,artistName} from './musicBrainz.js';
+import {queryPlan} from './regionalSearch.js';
+export default function GlobalCatalog({query,tracks=[]}){
+ const [items,setItems]=useState([]),[busy,setBusy]=useState(false),[failed,setFailed]=useState(false);
+ useEffect(()=>{const c=new AbortController();setItems([]);setBusy(false);setFailed(false);if(!query.trim())return;const timer=setTimeout(async()=>{setBusy(true);try{const records=await searchRecordings(queryPlan(query).terms[0],c.signal);if(!c.signal.aborted)setItems(records.slice(0,15))}catch{if(!c.signal.aborted)setFailed(true)}finally{if(!c.signal.aborted)setBusy(false)}},300);return()=>{clearTimeout(timer);c.abort()}},[query]);
+ const norm=s=>String(s||'').toLowerCase().trim();const seen=new Set(tracks.map(t=>norm(t.title)+'|'+norm(t.artist))),unique=new Set();const results=items.filter(t=>{if(!t?.title)return false;const k=norm(t.title)+'|'+norm(artistName(t));if(seen.has(k)||unique.has(k))return false;unique.add(k);return true});
  if(!query.trim())return null;
- return <section className="ns-section ns-globalcatalog"><div className="ns-sectionhead"><div><p className="ns-eyebrow">BEYOND AUDIUS / GLOBAL DISCOVERY</p><h2><Globe size={23}/> Search the world</h2></div><button className="ns-primary" disabled={busy} onClick={load}><Search size={16}/>{busy?'Searching…':'Find releases'}</button></div><p>Find mainstream, regional and independent recordings using MusicBrainz metadata. These results are not playable inside Namsify without a licensed stream.</p><div className="ns-providerlinks">{links(query).map(([name,url])=><a className="ns-secondary" href={url} key={name} target="_blank" rel="noreferrer">{name}<ArrowUpRight size={14}/></a>)}</div>{error&&<p role="alert">{error}</p>}{searched&&!busy&&!error&&!items.length&&<p>No matching recordings found.</p>}{items.map(t=>{const artist=artistName(t),name=t.title+' '+artist;return <article key={t.id} className="ns-globalrow"><div><b>{t.title}</b><small>{artist} {t['first-release-date']?' · '+t['first-release-date']:''}</small><small>External listening only</small></div><div className="ns-providerlinks">{links(name).map(([n,u])=><a href={u} target="_blank" rel="noreferrer" key={n}>{n}<ArrowUpRight size={12}/></a>)}</div></article>})}<a href="https://musicbrainz.org" target="_blank" rel="noreferrer">Metadata: MusicBrainz</a></section>
+ return <section className="ns-section ns-catalog-only"><div className="ns-sectionhead"><h2>More recordings</h2><small>Catalog only</small></div>{busy?<p role="status">Checking the wider music catalog…</p>:failed?<p>Additional catalog lookup is unavailable.</p>:!results.length?<p>No additional recordings found.</p>:<><p>These recordings are known to the music catalog, but a playable stream is not available in Namsify.</p>{results.map(t=><div key={t.id} className="ns-catalog-row"><div className="ns-catalog-art"><Music2 size={21}/></div><div><b>{t.title}</b><small>{artistName(t)}</small></div><span><Lock size={14}/> Unavailable</span></div>)}</>}</section>
 }
