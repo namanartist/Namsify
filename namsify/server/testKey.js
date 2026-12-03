@@ -1,13 +1,4 @@
-import fetch from 'node-fetch';
-
-async function testKey() {
-  const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&maxResults=2&q=nama&key=AIzaSyBWUYo_2bIl3Cu392QYjrB7zFjSfDfMXwc';
-  try {
-    const res = await fetch(url);
-    const data = await res.json();
-    console.log(data);
-  } catch (e) {
-    console.error(e);
-  }
-}
-testKey();
+// Optional diagnostic. Credentials must be supplied by the environment.
+const key=process.env.YOUTUBE_API_KEY;
+if(!key){console.error('Set YOUTUBE_API_KEY in the environment.');process.exitCode=1}
+else{try{const u=new URL('https://www.googleapis.com/youtube/v3/search');u.search=new URLSearchParams({part:'snippet',type:'video',maxResults:'1',q:'music',key});const r=await fetch(u,{signal:AbortSignal.timeout(10000)});console.log('YouTube API HTTP status:',r.status);if(!r.ok)process.exitCode=1}catch{console.error('API request failed');process.exitCode=1}}

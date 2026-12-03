@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#000000" />
     <meta name="description" content="namsify — music that moves you. Independent music, on your terms." />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -11,7 +11,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <title>Namsify — Find your frequency</title>
     <link rel="manifest" href="/manifest.json" />
-    <link rel="apple-touch-icon" href="/namsify-mark.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/namsify-mark.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -21,6 +21,7 @@
   <body>
     <div id="root"></div>
     
+    <script>window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__namsifyInstallPrompt=e;});window.addEventListener("appinstalled",function(){window.__namsifyInstallPrompt=null;});</script>
     <script type="module" src="/src/main.jsx"></script>
     <!-- Service Worker Registration -->
     <script>

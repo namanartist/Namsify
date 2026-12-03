@@ -1,5 +1,5 @@
 // Cache only same-origin app shell; never cache third-party music or audio ranges.
-const CACHE='namsify-glass-v7';
+const CACHE='namsify-install-v8';
 self.addEventListener('install',e=>{self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('namsify-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==self.location.origin||r.headers.has('range')||u.pathname.startsWith('/api/'))return;if(r.mode==='navigate'&&u.pathname==='/'){e.respondWith(fetch(r).then(res=>{if(res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put('/',copy)).catch(()=>{})}return res}).catch(()=>caches.match('/').then(v=>v||Response.error())));return}if(!u.pathname.startsWith('/assets/'))return;e.respondWith(caches.match(r).then(v=>v||fetch(r).then(res=>{if(res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put(r,copy)).catch(()=>{})}return res})))});

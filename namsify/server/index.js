@@ -8,8 +8,6 @@ app.use(cors());
 app.use(express.json());
 
 const YT_KEY = process.env.YOUTUBE_API_KEY;
-const BACKUP_YT_KEY = 'AIzaSyBWUYo_2bIl3Cu392QYjrB7zFjSfDfMXwc';
-
 // Helper: map YouTube API items to song objects
 function mapItems(items = []) {
   return items
@@ -83,12 +81,7 @@ app.get('/api/youtube/search', async (req, res) => {
     let data = await fetchWithKey(YT_KEY);
 
     if (data.error || !data.items) {
-      console.warn('Primary API Search failed, trying backup key...');
-      data = await fetchWithKey(BACKUP_YT_KEY);
-    }
-
-    if (data.error || !data.items) {
-      console.warn('Backup API failed, falling back to scraper...');
+      console.warn('API failed, falling back to scraper...');
       const scraped = await scrapeYouTube(q);
       if (scraped.length > 0) return res.json(scraped);
       return res.status(400).json({ error: data.error?.message || 'API failed and scraper returned no results' });
@@ -125,12 +118,7 @@ app.get('/api/youtube/suggestions', async (req, res) => {
     let data = await fetchWithKey(YT_KEY);
 
     if (data.error || !data.items) {
-      console.warn('Primary API Suggestions failed, trying backup key...');
-      data = await fetchWithKey(BACKUP_YT_KEY);
-    }
-
-    if (data.error || !data.items) {
-      console.warn('Backup API failed, falling back to scraper...');
+      console.warn('API failed, falling back to scraper...');
       const scraped = await scrapeYouTube(q);
       if (scraped.length > 0) return res.json(scraped);
       return res.status(400).json({ error: data.error?.message || 'API failed and scraper returned no results' });
