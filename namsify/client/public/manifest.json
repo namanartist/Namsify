@@ -1,27 +1,23 @@
 {
-  "name": "namsify",
-  "short_name": "namsify",
-  "description": "Music that moves you — Platinum streaming experience",
+  "name": "Namsify — Black Edition",
+  "short_name": "Namsify",
+  "description": "Discover music, watch videos and mix your own sound.",
   "start_url": "/",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#07070F",
-  "theme_color": "#07070F",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "icons": [
     {
-      "src": "/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
+      "src": "/namsify-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ],
-  "categories": ["music", "entertainment"],
+  "categories": [
+    "music",
+    "entertainment"
+  ],
   "screenshots": [],
   "prefer_related_applications": false
 }
