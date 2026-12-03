@@ -27,7 +27,7 @@
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js')
-            .then(reg => console.info('✦ Namsify SW registered'))
+            .then(reg => console.info('Namsify service worker registered'))
             .catch(err => console.warn('SW registration failed:', err));
         });
       }
