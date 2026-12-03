@@ -8,7 +8,7 @@ function queued(path,params,signal){
   last=Date.now();const url=new URL('https://musicbrainz.org/ws/2/'+path);
   url.search=new URLSearchParams({...params,fmt:'json'}).toString();
   const res=await fetch(url,{signal,headers:{Accept:'application/json'}});
-  if(!res.ok)throw Error('MusicBrainz is temporarily unavailable. Try again or open YouTube Music.');
+  if(!res.ok)throw Error('MusicBrainz is temporarily unavailable. Try again later.');
   return res.json();
  });tail=task.catch(()=>{});return task;
 }

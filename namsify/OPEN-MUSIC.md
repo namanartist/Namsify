@@ -1,0 +1,6 @@
+# Open music providers
+Internet Archive public search and item metadata APIs now supply an optional key-free open music catalog, alongside Audius. Search is user-triggered to limit requests. Only items with explicit CC BY, CC0 or public-domain mark URLs are surfaced; item metadata is checked again before playback. Uploader claims may be inaccurate, so verify rights before redistribution or remixing. No audio is rehosted. Each track carries its source and license. Reference GitHub project: https://github.com/internetarchive/internetarchive (official Python client); Namsify uses the public HTTP APIs directly, not that Python package.
+
+Echo Music (https://github.com/EchoMusicApp/Echo-Music) is an Android client, not a documented public full-catalog streaming API. Its SETUP.md describes optional user-provided OpenRouter keys for AI translation; no third-party credentials are copied, created or stored. An authorized lyrics service remains configurable separately. No full commercial catalog guarantee.
+
+Test on Vercel and in a browser: archive search, collection selection, audio play, source/license link, favorites, queue and existing Audius playback. Unit tests cover license gating and file restrictions.

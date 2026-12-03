@@ -2,7 +2,7 @@ const BASE = 'https://api.audius.co/v1';
 const APP = 'Namsify';
 export function normalizeTrack(t) {
   if (!t?.id || t.is_streamable === false || t.is_available === false || t.stream_conditions || t.is_gated || t.access?.stream === false) return null;
-  return { id: String(t.id), title: t.title || 'Untitled', artist: t.user?.name || 'Independent artist', genre: t.genre || '', duration: Number(t.duration) || 0, cover: t.artwork?.['480x480'] || t.artwork?.['150x150'] || t.artwork?.['1000x1000'] || '', source: t.permalink ? 'https://audius.co' + t.permalink : 'https://audius.co', audio: BASE + '/tracks/' + encodeURIComponent(t.id) + '/stream?app_name=' + APP };
+  return { id: String(t.id), title: t.title || 'Untitled', artist: t.user?.name || 'Independent artist', genre: t.genre || '', description: typeof t.description==='string'?t.description.slice(0,500):'', language: typeof t.language==='string'?t.language:'', provider:'Audius', duration: Number(t.duration) || 0, cover: t.artwork?.['480x480'] || t.artwork?.['150x150'] || t.artwork?.['1000x1000'] || '', source: t.permalink ? 'https://audius.co' + t.permalink : 'https://audius.co', audio: BASE + '/tracks/' + encodeURIComponent(t.id) + '/stream?app_name=' + APP };
 }
 async function tracks(path, params, signal) {
   const url = new URL(BASE + path);
