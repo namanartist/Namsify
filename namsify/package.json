@@ -3,11 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "build": "cd client && npm install && npm run build",
+    "build": "npm --prefix client run build",
     "dev": "concurrently \"cd client && npm run dev\" \"cd server && npm run dev\"",
-    "start": "cd server && npm start"
+    "start": "cd server && npm start",
+    "test": "npm --prefix client test"
   },
   "devDependencies": {
     "concurrently": "^8.2.0"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }
