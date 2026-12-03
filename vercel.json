@@ -1,6 +1,6 @@
 {
-  "installCommand": "npm --prefix namsify/client ci",
-  "buildCommand": "npm --prefix namsify/client run build",
+  "installCommand": "npm --prefix namsify/client ci --include=dev --no-audit --no-fund",
+  "buildCommand": "npm --prefix namsify/client test && npm --prefix namsify/client run build",
   "outputDirectory": "namsify/client/dist",
   "headers": [
     {
@@ -33,5 +33,6 @@
         }
       ]
     }
-  ]
+  ],
+  "framework": null
 }

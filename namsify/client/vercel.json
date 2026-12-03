@@ -1,6 +1,6 @@
 {
-  "installCommand": "npm --prefix . ci",
-  "buildCommand": "npm --prefix . run build",
+  "installCommand": "npm --prefix . ci --include=dev --no-audit --no-fund",
+  "buildCommand": "npm --prefix . test && npm --prefix . run build",
   "outputDirectory": "dist",
   "headers": [
     {
@@ -33,5 +33,6 @@
         }
       ]
     }
-  ]
+  ],
+  "framework": null
 }

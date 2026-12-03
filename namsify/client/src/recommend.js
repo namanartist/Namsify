@@ -1,6 +1,6 @@
 const clean = value => String(value || '').trim().toLowerCase();
 export function tasteProfile(liked, history, signals) {
-  const artists = {}, genres = {};
+  const artists = Object.create(null), genres = Object.create(null);
   function add(t, weight) {
     for (const [bucket, value] of [[artists,t.artist],[genres,t.genre]]) {
       const key=clean(value); if(key) bucket[key]=(bucket[key]||0)+weight;
@@ -28,7 +28,7 @@ export function recommend(pool,liked,history,signals,limit=18) {
     const score=.38*(p.artists[clean(t.artist)]||0)/sa+.32*(p.genres[clean(t.genre)]||0)/sg+.16*(1-i/Math.max(1,all.length))+.10*(favorite.has(t.id)?1:0)+.04*Math.min(1,(s.completed||0)/3)-.25*(recent.has(t.id)?1:0)-.25*Math.min(1,(s.skipped||0)/3);
     return {t,score};
   }).sort((a,b)=>b.score-a.score);
-  const selected=[],counts={};
+  const selected=[],counts=Object.create(null);
   for (const {t} of ranked) {const artist=clean(t.artist);if((counts[artist]||0)>=2)continue;selected.push(t);counts[artist]=(counts[artist]||0)+1;if(selected.length>=limit)break;}
   return selected;
 }

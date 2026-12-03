@@ -11,7 +11,7 @@ import LyricsStudio from './LyricsStudio';
 import DJStudio from './DJStudio';
 
 const moods=[['Focus','lofi','01'],['After hours','ambient','02'],['Get moving','dance','03'],['Indie energy','indie','04'],['Desi discovery','Hindi','05']];
-function stored(key, fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
+function stored(key, fallback){try{const v=JSON.parse(localStorage.getItem(key));if(v==null)return fallback;if(Array.isArray(fallback))return Array.isArray(v)?v:fallback;if(fallback!==null&&typeof v!==typeof fallback)return fallback;return v}catch{return fallback}}
 function persist(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
 function useSaved(key,initial){const [v,set]=useState(()=>stored(key,initial));useEffect(()=>persist(key,v),[key,v]);return [v,set]}
 const time = n => {n=Math.max(0,Math.floor(Number(n)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
@@ -41,7 +41,7 @@ export default function App(){
   function toggleLike(t){if(!t)return;setLiked(v=>v.some(x=>x.id===t.id)?v.filter(x=>x.id!==t.id):[t,...v])}
   function enqueue(t){if(!t)return;setQueue(v=>v.some(x=>x.id===t.id)?v:[...v,t]);setNotice('Added to your queue')}
   function start(t,collection){
-    if(!t||!audio.current)return;if(page==='videos'||page==='dj')navigate('home');
+    if(!t?.audio||!audio.current)return;if(page==='videos'||page==='dj')navigate('home');
     const a=audio.current;if(current&&current.id!==t.id&&session.current.seconds>0&&session.current.seconds<15)signal(current,'skipped');session.current={id:t.id,seconds:0,engaged:false,last:0};const token=++request.current;setNotice('');setCurrent(t);setProgress(0);setDuration(t.duration||0);setBuffering(true);
     if(collection)setQueue(collection.some(x=>x.id===t.id)?collection:[t,...collection]);
     else setQueue(v=>v.some(x=>x.id===t.id)?v:[...v,t]);
@@ -50,7 +50,7 @@ export default function App(){
   }
   function toggle(){const a=audio.current;if(!a)return;if(page==='videos'||page==='dj')navigate('home');if(!current){start(catalog[0],catalog);return}if(!a.paused){a.pause();return}a.play().catch(()=>setNotice('Playback unavailable. Try another track.'))}
   function next(ended=false){
-    if(ended&&current)signal(current,'completed');
+    if(page==='videos'||page==='dj')return;if(ended&&current)signal(current,'completed');
     if(ended&&repeat==='one'&&current){start(current);return}
     const i=queue.findIndex(t=>t.id===current?.id),other=queue.filter(t=>t.id!==current?.id);
     let t=shuffle&&other.length?other[Math.floor(Math.random()*other.length)]:queue[i+1];

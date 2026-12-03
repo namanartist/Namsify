@@ -1,6 +1,6 @@
 {
-  "installCommand": "npm --prefix client ci",
-  "buildCommand": "npm --prefix client run build",
+  "installCommand": "npm --prefix client ci --include=dev --no-audit --no-fund",
+  "buildCommand": "npm --prefix client test && npm --prefix client run build",
   "outputDirectory": "client/dist",
   "headers": [
     {
@@ -33,5 +33,6 @@
         }
       ]
     }
-  ]
+  ],
+  "framework": null
 }
