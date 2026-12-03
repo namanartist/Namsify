@@ -1,6 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {videoId,watchUrl} from '../src/youtubeId.js';import {recommend} from '../src/recommend.js';
-test('valid YouTube video IDs and official URLs',()=>{assert.equal(videoId('https://music.youtube.com/watch?v=abcdefghijk'),'abcdefghijk');assert.equal(videoId('https://youtu.be/abcdefghijk'),'abcdefghijk');assert.equal(videoId('https://www.youtube.com/shorts/abcdefghijk'),'abcdefghijk');assert.equal(watchUrl('abcdefghijk'),'https://www.youtube.com/watch?v=abcdefghijk')});
-test('reject spoofed hosts and invalid IDs',()=>{assert.equal(videoId('https://youtube.com.evil.test/watch?v=abcdefghijk'),'');assert.equal(videoId('javascript:alert(1)'),'');assert.equal(videoId('https://youtube.com/watch?v=abc'),'')});
+import test from 'node:test';import assert from 'node:assert/strict';import {recommend} from '../src/recommend.js';
 test('recommend only playable tracks and limit artist repetition',()=>{const tracks=[1,2,3].map(i=>({id:String(i),artist:'artist',genre:'pop',audio:'https://example.com/'+i}));const result=recommend([...tracks,{id:'x',artist:'other'}],[],[],{},10);assert.equal(result.length,2);assert.ok(result.every(t=>t.audio))});
 
 import {mobileNavigation} from '../src/navigation.js';

@@ -7,7 +7,8 @@ export function normalizeTrack(t) {
 async function tracks(path, params, signal) {
   const url = new URL(BASE + path);
   Object.entries({...params, app_name: APP}).forEach(([k,v]) => url.searchParams.set(k, v));
-  const res = await fetch(url, {signal});
+  const deadline=AbortSignal.timeout(12000);
+  const res = await fetch(url, {signal:signal?AbortSignal.any([signal,deadline]):deadline});
   if (!res.ok) throw Error(res.status === 429 ? 'Music service is busy. Try again shortly.' : 'Music service unavailable. Try again.');
   const payload = await res.json();
   if (!Array.isArray(payload.data)) throw Error('Unexpected music service response.');

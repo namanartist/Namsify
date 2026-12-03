@@ -5,7 +5,7 @@ export function allowedLicense(v){
 }
 const validId=v=>typeof v==='string'&&/^[a-zA-Z0-9_.-]{1,180}$/.test(v)&&v!=='.'&&v!=='..';
 const restricted=v=>v===true||v===1||['true','1','yes'].includes(String(v).toLowerCase());
-async function json(url,signal){const res=await fetch(url,{signal});if(!res.ok)throw Error('Open archive is temporarily unavailable.');return res.json()}
+async function json(url,signal){const deadline=AbortSignal.timeout(12000);const res=await fetch(url,{signal:signal?AbortSignal.any([signal,deadline]):deadline});if(!res.ok)throw Error('Open archive is temporarily unavailable.');return res.json()}
 export async function archiveSearch(query,signal){
  const safe=String(query||'').trim().slice(0,100).replace(/[^\p{L}\p{M}\p{N}\s]/gu,' ').trim();
  if(!safe)return [];
