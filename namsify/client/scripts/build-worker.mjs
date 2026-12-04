@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 const dist = 'dist';
 const urls = [
-  '/index.html', '/manifest.json', '/namsify-mark.svg', '/privacy.html', '/terms.html', '/policy.css',
+  '/index.html', '/player.html', '/listening-guide.html', '/public-page.js', '/manifest.json', '/namsify-mark.svg', '/privacy.html', '/terms.html', '/policy.css',
   '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png',
   ...readdirSync(join(dist, 'assets')).sort().map(name => '/assets/' + name),
 ];
