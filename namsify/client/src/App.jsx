@@ -1,36 +1,34 @@
-import React, {useState,useEffect,useRef,useMemo} from 'react';
-import {Headphones,Home,Search,Library,Heart,Plus,Play,Pause,SkipBack,SkipForward,Shuffle,Repeat,Repeat1,Volume2,VolumeX,ListMusic,Music2,ArrowUpRight,Maximize2,X,Radio,Clock,Settings,ChevronRight} from 'lucide-react';
-import {trending} from './musicApi';
-import {unifiedSearch as search,suggestPreset} from './smartAudio.js';
-import {fetchLyrics,lyricsEnabled} from './lyricsApi.js';
-import './studio.css';
-import './power.css';
-import './black.css';
-import './editorial.css';
-import './glass.css';
-import InstallApp from './InstallApp';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Clock3, Disc3, Heart, ListMusic, Maximize2, Music2, Pause, Play, Plus, Repeat, Repeat1, Search, Shuffle, SkipBack, SkipForward, Volume2, VolumeX, X } from 'lucide-react';
+import { trending } from './musicApi';
+import { unifiedSearch as search, suggestPreset } from './smartAudio.js';
+import { fetchLyrics, lyricsEnabled } from './lyricsApi.js';
+import { useSaved } from './useLibrary.js';
+import { recommend, preferenceTerms } from './recommend';
+import { Sidebar, MobileNav, pagePath } from './WorkspaceNav.jsx';
+import { CatalogFeedback, HomeView, LibraryView, MoodPicker, PageHeading, SettingsView, trackCount } from './MusicViews.jsx';
 import RegionalDiscovery from './RegionalDiscovery';
 import ImmersivePlayer from './ImmersivePlayer';
-import {mobileNavigation} from './navigation.js';
-import {sanitizeSaved} from './savedState.js';
-
-import {recommend,preferenceTerms} from './recommend';
 import GlobalCatalog from './GlobalCatalog';
 import OpenArchive from './OpenArchive';
 import LyricsStudio from './LyricsStudio';
 import DJStudio from './DJStudio';
+import Dialog from './Dialog.jsx';
+import './studio.css';
+import './power.css';
 
-const moods=[['Focus','lofi','01'],['After hours','ambient','02'],['Get moving','dance','03'],['Indie energy','indie','04'],['Desi discovery','Hindi','05']];
-function stored(key, fallback){try{return sanitizeSaved(key,JSON.parse(localStorage.getItem(key)),fallback)}catch{return fallback}}
-function persist(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
-function useSaved(key,initial){const [v,set]=useState(()=>stored(key,initial));useEffect(()=>persist(key,v),[key,v]);return [v,set]}
 const time = n => {n=Math.max(0,Math.floor(Number(n)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
 function Cover({track,className=''}){const [failed,setFailed]=useState(false);useEffect(()=>setFailed(false),[track?.cover]);return <div className={'ns-cover '+className}>{track?.cover&&!failed?<img src={track.cover} alt="" loading="lazy" onError={()=>setFailed(true)}/>:<Music2 size={32}/>}</div>}
-function IconBtn({label,children,active=false,...props}){return <button type="button" className={'ns-icon '+(active?'active':'')} title={label} aria-label={label} {...props}>{children}</button>}
-export default function App(){
-  const [page,setPage]=useState('home'),[query,setQuery]=useState(''),[catalog,setCatalog]=useState([]),[results,setResults]=useState([]),[loading,setLoading]=useState(true),[searching,setSearching]=useState(false),[error,setError]=useState(''),[searchError,setSearchError]=useState(''),[reload,setReload]=useState(0);
+function IconBtn({label,children,active,...props}){return <button type="button" className={'ns-icon '+(active?'active':'')} title={label} aria-label={label} aria-pressed={active} {...props}>{children}</button>}
+export default function App({ username, logout }){
+  const route = useNavigate();
+  const { '*': routePath = '' } = useParams();
+  const [page = 'home', listId] = (routePath || 'home').split('/');
+  function navigate(section, id) { route(pagePath(section, id)); }
+  const [query,setQuery]=useState(''),[catalog,setCatalog]=useState([]),[results,setResults]=useState([]),[loading,setLoading]=useState(true),[searching,setSearching]=useState(false),[error,setError]=useState(''),[searchError,setSearchError]=useState(''),[reload,setReload]=useState(0);
   const [liked,setLiked]=useSaved('namsify_v2_liked',[]),[history,setHistory]=useSaved('namsify_v2_history',[]),[lists,setLists]=useSaved('namsify_v2_playlists',[]),[profile,setProfile]=useSaved('namsify_user',null),[auto,setAuto]=useSaved('namsify_v2_autoplay',true),[volume,setVolume]=useSaved('namsify_v2_volume',.75);
-  const [listId,setListId]=useState(null),[newName,setNewName]=useState(''),[current,setCurrent]=useState(null),[queue,setQueue]=useState([]),[playing,setPlaying]=useState(false),[progress,setProgress]=useState(0),[duration,setDuration]=useState(0),[shuffle,setShuffle]=useState(false),[repeat,setRepeat]=useState('off'),[expanded,setExpanded]=useState(false),[showQueue,setShowQueue]=useState(false),[notice,setNotice]=useState(''),[adding,setAdding]=useState(null),[buffering,setBuffering]=useState(false);
+  const [newName,setNewName]=useState(''),[current,setCurrent]=useState(null),[queue,setQueue]=useState([]),[playing,setPlaying]=useState(false),[progress,setProgress]=useState(0),[duration,setDuration]=useState(0),[shuffle,setShuffle]=useState(false),[repeat,setRepeat]=useState('off'),[expanded,setExpanded]=useState(false),[showQueue,setShowQueue]=useState(false),[notice,setNotice]=useState(''),[adding,setAdding]=useState(null),[buffering,setBuffering]=useState(false);
   const failureGuard=useRef({id:null,count:0});
   const audio=useRef(null), searchRef=useRef(null), request=useRef(0), mainRef=useRef(null), miniRef=useRef(null);
   const [recentQueries,setRecentQueries]=useSaved('namsify_search_history',[]);
@@ -48,7 +46,26 @@ export default function App(){
   useEffect(()=>{const ctl=new AbortController();const q=query.trim();setSearchError('');setResults([]);if(!q){setSearching(false);return()=>ctl.abort()}setSearching(true);const timer=setTimeout(()=>search(q,ctl.signal).then(v=>{if(!ctl.signal.aborted)setResults(v)}).catch(e=>{if(!ctl.signal.aborted)setSearchError(e.message)}).finally(()=>{if(!ctl.signal.aborted)setSearching(false)}),350);return()=>{clearTimeout(timer);ctl.abort()}},[query,reload]);
   useEffect(()=>{if(audio.current)audio.current.volume=Math.max(0,Math.min(1,Number(volume)||0))},[volume]);
   useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(''),5000);return()=>clearTimeout(timer)},[notice]);
-  function navigate(p){if(p!==page)mainRef.current?.scrollTo({top:0,behavior:'auto'});if(p==='dj'){audio.current?.pause();setExpanded(false);setShowQueue(false)}setPage(p);if(p==='search')requestAnimationFrame(()=>searchRef.current?.focus())}
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+    if (page === 'search') searchRef.current?.focus();
+    else mainRef.current?.focus({ preventScroll: true });
+    if (page === 'dj') audio.current?.pause();
+    setExpanded(false);
+    setShowQueue(false);
+    setAdding(null);
+    const titles = { home: 'Listen now', 'for-you': 'For you', dj: 'DJ Studio', profile: 'Settings',
+      liked: 'Liked songs', history: 'Recently played', trending: 'Browse', archive: 'Open music' };
+    document.title = (titles[page] || page[0].toUpperCase() + page.slice(1)) + ' · Namsify';
+  }, [page, listId]);
+  useEffect(() => {
+    const element = audio.current;
+    return () => {
+      request.current++;
+      element?.pause();
+      if (element?.hasAttribute('src')) { element.removeAttribute('src'); element.load(); }
+    };
+  }, []);
   function rememberQuery(q){const value=q.trim();if(value)setRecentQueries(v=>[value,...v.filter(x=>typeof x==='string'&&x.toLowerCase()!==value.toLowerCase())].slice(0,8))}
   function find(q){setQuery(q);rememberQuery(q);navigate('search')}
   function toggleLike(t){if(!t)return;setLiked(v=>v.some(x=>x.id===t.id)?v.filter(x=>x.id!==t.id):[t,...v])}
@@ -61,7 +78,7 @@ export default function App(){
     else setQueue(v=>v.some(x=>x.id===t.id)?v:[...v,t]);
     a.src=t.audio;a.load();a.play().catch(e=>{if(token===request.current){setBuffering(false);setPlaying(false);if(e.name!=='AbortError')setNotice('Playback could not start. Try another track or press play again.')}});
   }
-  function toggle(){const a=audio.current;if(!a)return;if(page==='dj')navigate('home');if(!current){start(catalog[0],catalog);return}if(!a.paused){a.pause();return}if(a.error){start(current);return}a.play().catch(()=>setNotice('Playback unavailable. Try another track.'))}
+  function toggle(){const a=audio.current;if(!a)return;if(page==='dj')navigate('home');if(!current){start(queue[0] || catalog[0], queue.length ? queue : catalog);return}if(!a.paused){a.pause();return}if(a.error){start(current);return}a.play().catch(()=>setNotice('Playback unavailable. Try another track.'))}
   function recoverAudio(){setPlaying(false);setBuffering(false);if(!current||page==='dj')return;const f=failureGuard.current;if(f.id!==current.id||f.count>0){setNotice('Track unavailable. Choose another song.');return}f.count++;setNotice('Track unavailable. Press play to retry or choose another.');}
   function next(ended=false){
     if(page==='dj')return;if(ended&&current)signal(current,'completed');
@@ -72,55 +89,174 @@ export default function App(){
     if(!t&&auto)t=personal.find(x=>x.id!==current?.id&&!queue.some(y=>y.id===x.id));
     if(t)start(t);else{setPlaying(false);setBuffering(false);if(!ended)setNotice('You reached the end of your queue.')}
   }
-  function prev(){if(audio.current&&progress>3){audio.current.currentTime=0;return}const i=queue.findIndex(t=>t.id===current?.id);if(i>0)start(queue[i-1]);else if(audio.current)audio.current.currentTime=0}
+  function prev(){if(audio.current&&audio.current.currentTime>3){audio.current.currentTime=0;return}const i=queue.findIndex(t=>t.id===current?.id);if(i>0)start(queue[i-1]);else if(audio.current)audio.current.currentTime=0}
   function seek(v){if(audio.current&&current&&Number.isFinite(audio.current.duration))audio.current.currentTime=Math.max(0,Math.min(Number(v),audio.current.duration))}
   function cycle(){setRepeat(v=>v==='off'?'all':v==='all'?'one':'off')}
-  function createList(e){e.preventDefault();const name=newName.trim();if(!name)return;const id=Date.now().toString();setLists(v=>[...v,{id,name,tracks:[]}]);setNewName('');setListId(id);navigate('playlist')}
+  function createList(e){e.preventDefault();const name=newName.trim();if(!name)return;const id=crypto.randomUUID();setLists(v=>[...v,{id,name,tracks:[]}]);setNewName('');navigate('playlist', id)}
   function addToList(id,t){setLists(v=>v.map(l=>l.id===id&&!l.tracks.some(x=>x.id===t.id)?{...l,tracks:[...l.tracks,t]}:l));setAdding(null);setNotice('Saved to playlist')}
-  useEffect(()=>{function keys(e){if(/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target?.tagName)||e.target?.isContentEditable)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();navigate('search')}if(e.code==='Space'&&page!=='dj'){e.preventDefault();toggle()}}window.addEventListener('keydown',keys);return()=>window.removeEventListener('keydown',keys)},[current,catalog,playing,page]);
-  useEffect(()=>{if(!('mediaSession' in navigator))return;const s=navigator.mediaSession;try{if(current&&'MediaMetadata' in window)s.metadata=new MediaMetadata({title:current.title,artist:current.artist,artwork:current.cover?[{src:current.cover}]:[]});s.playbackState=playing?'playing':'paused';for(const [action,fn] of Object.entries({play:()=>{if(page!=='dj')audio.current?.play().catch(()=>{})},pause:()=>audio.current?.pause(),nexttrack:()=>next(),previoustrack:prev,seekto:e=>seek(e.seekTime)})){try{s.setActionHandler(action,fn)}catch{}}}catch{}},[current,playing,queue,repeat,shuffle,auto,progress,catalog,personal,page]);
+  useEffect(() => {
+    function handleKey(event) {
+      if (expanded || document.querySelector('dialog[open]') || event.target?.isContentEditable) return;
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        navigate('search');
+        searchRef.current?.focus();
+      } else if (event.code === 'Space' && page !== 'dj' && !event.target?.closest('input,textarea,select,button,a')) {
+        event.preventDefault();
+        toggle();
+      }
+    }
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  });
+  useEffect(() => {
+    if (!('mediaSession' in navigator) || !current) return;
+    const media = navigator.mediaSession;
+    const handlers = {
+      play: () => { if (page !== 'dj') audio.current?.play().catch(() => {}); },
+      pause: () => audio.current?.pause(), nexttrack: () => next(), previoustrack: prev, seekto: e => seek(e.seekTime),
+    };
+    try {
+      if ('MediaMetadata' in window) media.metadata = new MediaMetadata({ title: current.title, artist: current.artist, artwork: current.cover ? [{ src: current.cover }] : [] });
+      media.playbackState = playing ? 'playing' : 'paused';
+      for (const [action, handler] of Object.entries(handlers)) {
+        try { media.setActionHandler(action, handler); } catch { /* Optional platform control. */ }
+      }
+    } catch { /* Media controls are optional. */ }
+    return () => {
+      media.metadata = null;
+      for (const action of Object.keys(handlers)) {
+        try { media.setActionHandler(action, null); } catch { /* Unsupported action. */ }
+      }
+    };
+  }, [current, playing, queue, repeat, shuffle, auto, catalog, personal, page]);
   const isLiked=t=>liked.some(x=>x.id===t?.id);
-  const activeList=lists.find(l=>l.id===listId);
-  const nav=[['home','Home',Home],['search','Search',Search],['library','Library',Library],['liked','Liked songs',Heart],['history','Recently played',Clock],['for-you','For you',Radio],['lyrics','Lyrics',Music2],['dj','DJ Studio',Settings],['trending','Browse',Radio],['archive','Open music',Music2],['profile','Settings',Settings]];
-  function row(t,i,collection,remove){return <div className={'ns-track '+(current?.id===t.id?'current':'')} key={t.id}><button className="ns-rowmain" onClick={()=>current?.id===t.id?toggle():start(t,collection)} aria-label={'Play '+t.title}><span className="ns-number">{current?.id===t.id&&playing?<Pause size={15}/>:String(i+1).padStart(2,'0')}</span><Cover track={t}/><span className="ns-title"><strong>{t.title}</strong><small>{t.artist}</small></span><span className="ns-genre">{t.genre}</span><span className="ns-time">{time(t.duration)}</span></button><IconBtn label={isLiked(t)?'Unlike':'Like'} active={isLiked(t)} onClick={()=>toggleLike(t)}><Heart size={17} fill={isLiked(t)?'currentColor':'none'}/></IconBtn><IconBtn label="Add to queue" onClick={()=>enqueue(t)}><ListMusic size={17}/></IconBtn><IconBtn label="Add to playlist" onClick={()=>setAdding(t)}><Plus size={17}/></IconBtn>{remove&&<IconBtn label="Remove track" onClick={()=>remove(t)}><X size={17}/></IconBtn>}</div>}
-  function tiles(items){return <div className="ns-grid ns-art-shelf">{items.map(t=><button className="ns-tile" key={t.id} onClick={()=>current?.id===t.id?toggle():start(t,items)}><Cover track={t}/><span className="ns-tileplay">{current?.id===t.id&&playing?<Pause size={21} fill="currentColor"/>:<Play size={21} fill="currentColor"/>}</span><strong>{t.title}</strong><small>{t.artist}</small></button>)}</div>}
-  function list(items,remove){return items.length?<div className="ns-table">{items.map((t,i)=>row(t,i,items,remove))}</div>:<div className="ns-empty"><Music2 size={30}/><p>No tracks here yet.</p><button className="ns-secondary" onClick={()=>navigate('search')}>Explore music</button></div>}
-  const featured=catalog[0];
-  const artistShelf=useMemo(()=>[...new Map(catalog.filter(t=>t.artist).map(t=>[t.artist,t])).values()].slice(0,8),[catalog]);
-  const greeting=(()=>{const h=new Date().getHours();return h<12?'Good morning':h<18?'Good afternoon':'Good evening'})();
-  return <div className="ns-shell">
-    <audio ref={audio} preload="metadata" onPlay={()=>{setPlaying(true);setBuffering(false)}} onPause={()=>setPlaying(false)} onWaiting={()=>setBuffering(true)} onPlaying={()=>{setBuffering(false);if(current)setHistory(v=>v[0]?.id===current.id?v:[current,...v.filter(x=>x.id!==current.id)].slice(0,50))}} onCanPlay={()=>setBuffering(false)} onTimeUpdate={trackProgress} onLoadedMetadata={e=>{if(Number.isFinite(e.currentTarget.duration))setDuration(e.currentTarget.duration)}} onEnded={()=>next(true)} onError={recoverAudio}/>
-    <aside className="ns-sidebar"><button className="ns-brand" onClick={()=>navigate('home')}><span className="ns-brandmark"><img src="/namsify-mark.svg" alt=""/></span>namsify<span className="ns-dot">.</span></button><p className="ns-eyebrow">NAMSIFY MUSIC</p><nav>{nav.map(([id,label,Icon])=><button key={id} className={page===id?'selected':''} aria-current={page===id?'page':undefined} onClick={()=>navigate(id)}><Icon size={19}/>{label}</button>)}</nav><p className="ns-eyebrow ns-library-label">PLAYLISTS</p><form className="ns-new" onSubmit={createList}><input aria-label="New playlist name" placeholder="New playlist" value={newName} maxLength={60} onChange={e=>setNewName(e.target.value)}/><IconBtn label="Create playlist" type="submit"><Plus size={18}/></IconBtn></form><div className="ns-side-lists">{lists.map(l=><button key={l.id} className={page==='playlist'&&listId===l.id?'selected':''} onClick={()=>{setListId(l.id);navigate('playlist')}}><ListMusic size={18}/><span>{l.name}</span></button>)}</div><div className="ns-sidefoot"><Radio size={18}/><div><b>Open music</b><small>Powered by Audius</small></div></div></aside>
-    <main className="ns-main" ref={mainRef}><header className="ns-header"><button className="ns-mobilebrand" onClick={()=>navigate('home')}><img src="/namsify-mark.svg" alt=""/>namsify.</button><button className="ns-global-search" onClick={()=>navigate('search')}><Search size={19}/><span>Find your next obsession</span><kbd>Ctrl K</kbd></button><div className="ns-header-end"><InstallApp compact/><IconBtn label="Queue" active={showQueue} onClick={()=>setShowQueue(v=>!v)}><ListMusic size={22}/></IconBtn><button className="ns-avatar" aria-label="Profile and settings" onClick={()=>navigate('profile')}>{(typeof profile?.name==='string'?profile.name.trim().charAt(0).toUpperCase():'')||'N'}</button></div></header>
-    <div className="ns-content" key={page}>
-    {page==='home'&&<><div className="ns-intro"><div><p className="ns-eyebrow ns-date">{new Intl.DateTimeFormat(undefined,{weekday:'long',month:'long',day:'numeric'}).format(new Date())}</p><h1>{greeting}<span>.</span></h1><p>Find your frequency. Your music, your moment.</p></div><span className="ns-status"><span/> STUDIO EDITION</span></div><div className="ns-home-tabs" aria-label="Explore music"><button className="selected" aria-current="page">Listen Now</button><button onClick={()=>navigate('trending')}>Browse</button><button onClick={()=>navigate('for-you')}>Made for you</button><button onClick={()=>find('Punjabi')}>Punjabi</button><button onClick={()=>find('Haryanvi')}>Haryanvi</button></div>
-    <div className="ns-quick"><button onClick={()=>navigate('liked')}><Heart size={23}/><b>Liked songs</b></button><button onClick={()=>navigate('for-you')}><Radio size={23}/><b>Made for you</b></button><button onClick={()=>navigate('archive')}><Music2 size={23}/><b>Open music</b></button><button onClick={()=>navigate('dj')}><Settings size={23}/><b>Sound lab</b></button></div>
-    {loading?<div className="ns-hero ns-skeleton" role="status">Tuning into the catalog…</div>:error?<div className="ns-empty" role="alert"><p>{error}</p><button className="ns-secondary" onClick={()=>setReload(v=>v+1)}>Retry</button></div>:featured&&<section className="ns-hero">{featured.cover&&<img className="ns-hero-bg" src={featured.cover} alt=""/>}<div className="ns-hero-copy"><p className="ns-eyebrow">FEATURED THIS WEEK</p><h2>{featured.title}</h2><p>{featured.artist} · {featured.genre||'Trending now'}</p><div className="ns-actions"><button className="ns-primary" onClick={()=>start(featured,catalog)}><Play size={18} fill="currentColor"/> Play now</button><button className="ns-secondary" onClick={()=>toggleLike(featured)}><Heart size={18} fill={isLiked(featured)?'currentColor':'none'}/> {isLiked(featured)?'Saved':'Save'}</button></div></div><Cover track={featured} className="ns-hero-art"/></section>}
-    <RegionalDiscovery onSearch={find}/>
-    <section className="ns-section"><div className="ns-sectionhead"><div><p className="ns-eyebrow">YOUR MOOD, YOUR MUSIC</p><h2>Set the vibe</h2></div></div><div className="ns-moods">{moods.map(([label,q,n],i)=><button key={q} className={'ns-mood mood-'+i} onClick={()=>find(q)}><small>0{i+1} / MIX</small><strong>{label}</strong><ArrowUpRight size={19}/></button>)}</div></section>
-    {personal.length>0&&<section className="ns-section"><div className="ns-sectionhead"><div><p className="ns-eyebrow">NAMSIFY INTELLIGENCE</p><h2>Made for your ears</h2></div><button className="ns-link" onClick={()=>navigate('for-you')}>Your mix <ChevronRight size={16}/></button></div>{tiles(personal.slice(0,6))}</section>}
-    {artistShelf.length>0&&<section className="ns-section"><div className="ns-sectionhead"><div><p className="ns-eyebrow">DISCOVER NEW SOUNDS</p><h2>Artists to explore</h2></div></div><div className="ns-artist-shelf">{artistShelf.map(t=><button key={t.artist} onClick={()=>find(t.artist)}><Cover track={t}/><strong>{t.artist}</strong><small>Explore music</small></button>)}</div></section>}
-    {history.length>0&&<section className="ns-section"><div className="ns-sectionhead"><h2>Pick up where you left off</h2><button className="ns-link" onClick={()=>navigate('history')}>View all <ChevronRight size={16}/></button></div>{tiles(history.slice(0,6))}</section>}
-    {catalog.length>0&&<><section className="ns-section"><div className="ns-sectionhead"><div><p className="ns-eyebrow">DISCOVER SOMETHING NEW</p><h2>On repeat this week</h2></div><button className="ns-link" onClick={()=>navigate('trending')}>View chart <ChevronRight size={16}/></button></div>{tiles(catalog.slice(0,6))}</section><section className="ns-section"><div className="ns-sectionhead"><h2>Trending tracks</h2><button className="ns-link" onClick={()=>navigate('trending')}>View all <ChevronRight size={16}/></button></div>{list(catalog.slice(0,8))}</section></>}</>}
-    {page==='search'&&<><p className="ns-eyebrow">EXPLORE THE OPEN CATALOG</p><h1>Search<span>.</span></h1><div className="ns-searchbox"><Search size={23}/><input ref={searchRef} value={query} placeholder="Songs, artists, Punjabi, Haryanvi…" aria-label="Search music" onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')rememberQuery(query)}}/>{query&&<IconBtn label="Clear search" onClick={()=>setQuery('')}><X size={20}/></IconBtn>}</div><RegionalDiscovery onSearch={find} query={query} compact/>{!query.trim()?<>{recentQueries.length>0&&<section className="ns-recent"><div className="ns-sectionhead"><h2>Recent searches</h2><button className="ns-link" onClick={()=>setRecentQueries([])}>Clear</button></div><div className="ns-providerlinks">{recentQueries.filter(x=>typeof x==='string').map(q=><button key={q} className="ns-secondary" onClick={()=>find(q)}><Clock size={15}/>{q}</button>)}</div></section>}<h2>Explore by mood</h2><div className="ns-moods">{moods.map(([label,q],i)=><button className={'ns-mood mood-'+i} key={q} onClick={()=>find(q)}><strong>{label}</strong><ArrowUpRight size={19}/></button>)}</div></>:searching?<div className="ns-empty" role="status">Searching music…</div>:searchError?<div className="ns-empty" role="alert">{searchError}<button className="ns-secondary" onClick={()=>setReload(v=>v+1)}>Retry</button></div>:<><h2>{results.length} results for “{query}”</h2>{results.length?list(results):<p className="ns-empty">No playable matches in the current catalog. Try a song title or artist.</p>}</>}</>}
-    {page==='search'&&query.trim()&&!searching&&results.length<5&&<GlobalCatalog query={query} tracks={results}/>}
-    {page==='archive'&&<><h1>Open music<span>.</span></h1><OpenArchive onPlay={start} onLike={toggleLike} onQueue={enqueue}/></>}
+  const activeList = lists.find(item => item.id === listId);
+  const artists = useMemo(() => [...new Map(catalog.map(t => [t.artist, t])).values()].slice(0, 8), [catalog]);
+  const retry = () => setReload(v => v + 1);
 
-    {page==='for-you'&&<><p className="ns-eyebrow">ADAPTIVE DISCOVERY</p><h1>For you<span>.</span></h1><p>Your mix adapts to artists, genres, likes, completed tracks and early skips. It runs on your device, with no cloud profile.</p><div className="ns-actions"><button className="ns-primary" disabled={!personal.length} onClick={()=>start(personal[0],personal)}><Play size={18}/> Play your mix</button><button className="ns-secondary" onClick={()=>{setSignals({});setHistory([]);setNotice('Listening history and learned play signals cleared. Likes are retained.')}}>Reset listening signals</button></div>{list(personal)}</>}
-    {page==='lyrics'&&<LyricsStudio track={current} progress={progress} seek={seek}/>}
-    {page==='dj'&&<DJStudio preferredPreset={suggestPreset(current?.genre)} onActivate={()=>audio.current?.pause()}/>}
-    {page==='trending'&&<><p className="ns-eyebrow">AUDIUS / WEEKLY CHART</p><h1>Trending<span>.</span></h1>{list(catalog)}</>}
-    {page==='liked'&&<><p className="ns-eyebrow">YOUR COLLECTION</p><h1>Liked songs<span>.</span></h1>{list(liked)}</>}
-    {page==='history'&&<><p className="ns-eyebrow">YOUR COLLECTION</p><h1>Recently played<span>.</span></h1>{list(history)}</>}
-    {page==='library'&&<><p className="ns-eyebrow">MAKE IT YOURS</p><h1>Your library<span>.</span></h1><div className="ns-library-grid"><button onClick={()=>navigate('archive')}><Music2 size={28}/><b>Open music</b><small>Discover recordings</small></button><button onClick={()=>navigate('for-you')}><Radio size={28}/><b>For you</b><small>Adaptive mix</small></button><button onClick={()=>navigate('lyrics')}><Music2 size={28}/><b>Lyrics</b><small>Sing along</small></button><button onClick={()=>navigate('dj')}><Settings size={28}/><b>DJ Studio</b><small>Mix and equalize</small></button><button onClick={()=>navigate('liked')}><Heart size={28}/><b>Liked songs</b><small>{liked.length} tracks</small></button><button onClick={()=>navigate('history')}><Clock size={28}/><b>Recently played</b><small>{history.length} tracks</small></button>{lists.map(l=><button key={l.id} onClick={()=>{setListId(l.id);navigate('playlist')}}><ListMusic size={28}/><b>{l.name}</b><small>{l.tracks.length} tracks</small></button>)}</div><form className="ns-new ns-new-main" onSubmit={createList}><input aria-label="Playlist name" value={newName} onChange={e=>setNewName(e.target.value)} placeholder="Name a new playlist" maxLength={60}/><button className="ns-primary" type="submit"><Plus size={18}/> Create</button></form></>}
-    {page==='playlist'&&activeList&&<><p className="ns-eyebrow">YOUR PLAYLIST</p><h1>{activeList.name}<span>.</span></h1><div className="ns-actions"><button className="ns-primary" disabled={!activeList.tracks.length} onClick={()=>start(activeList.tracks[0],activeList.tracks)}><Play size={18} fill="currentColor"/> Play playlist</button><button className="ns-secondary" onClick={()=>{setLists(v=>v.filter(l=>l.id!==listId));navigate('library')}}>Delete playlist</button></div>{list(activeList.tracks,t=>setLists(v=>v.map(l=>l.id===listId?{...l,tracks:l.tracks.filter(x=>x.id!==t.id)}:l)))}</>}
-    {page==='profile'&&<><p className="ns-eyebrow">YOUR LISTENING SPACE</p><h1>Settings<span>.</span></h1><div className="ns-settings"><InstallApp/><label>Display name<input value={profile?.name||''} onChange={e=>setProfile({...profile,name:e.target.value})} placeholder="Guest"/></label><label><span>Continue with discovery tracks</span><input type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)}/></label><label>Sleep timer (audio only)<select value={sleepMinutes} onChange={e=>setSleepMinutes(Number(e.target.value))}>{[15,30,45,60,90].map(m=><option key={m} value={m}>{m} min</option>)}</select></label><div className="ns-actions"><button className="ns-secondary" onClick={()=>{setSleepUntil(Date.now()+sleepMinutes*60000);setNotice('Sleep timer set for '+sleepMinutes+' minutes')}}>Start sleep timer</button>{sleepUntil>0&&<button className="ns-secondary" onClick={()=>setSleepUntil(0)}>Cancel timer</button>}</div><p>Your profile, favorites and playlists are stored on this device. No account or subscription is required.</p><button className="ns-secondary" onClick={()=>setProfile(null)}>Reset display name</button><a href="https://audius.co" target="_blank" rel="noreferrer">Music provided by Audius and Internet Archive <ArrowUpRight size={15}/></a></div></>}
-    <footer className="ns-footer">NAMSIFY / OPEN MUSIC <span>Music: <a href="https://audius.co" target="_blank" rel="noreferrer">Audius</a>. <a href="https://archive.org" target="_blank" rel="noreferrer">Internet Archive</a>. <a href="/privacy.html" target="_blank" rel="noreferrer">Privacy</a> · <a href="/terms.html" target="_blank" rel="noreferrer">Terms</a>.</span></footer></div></main>
-    {showQueue&&<aside className="ns-queue"><div className="ns-sectionhead"><h2>Play queue</h2><IconBtn label="Close queue" onClick={()=>setShowQueue(false)}><X size={20}/></IconBtn></div>{current&&<><p className="ns-eyebrow">NOW PLAYING</p><div className="ns-queue-track"><Cover track={current}/><span><strong>{current.title}</strong><small>{current.artist}</small></span></div></>}<p className="ns-eyebrow">IN YOUR QUEUE</p>{queue.filter(t=>t.id!==current?.id).map(t=><div className="ns-queue-track" key={t.id}><button onClick={()=>start(t)}><Cover track={t}/><span><strong>{t.title}</strong><small>{t.artist}</small></span></button><IconBtn label="Remove from queue" onClick={()=>setQueue(v=>v.filter(x=>x.id!==t.id))}><X size={16}/></IconBtn></div>)}{!queue.length&&<p>Play a track to start your queue.</p>}</aside>}
-    <div className="ns-player"><button className="ns-playing" ref={miniRef} onClick={()=>setExpanded(true)} disabled={!current}><Cover track={current}/><span><strong>{current?.title||'Nothing playing'}</strong><small>{current?.artist||'Choose a track'}</small></span></button><div className="ns-player-mid"><div className="ns-controls"><IconBtn label="Shuffle" active={shuffle} onClick={()=>setShuffle(v=>!v)}><Shuffle size={18}/></IconBtn><IconBtn label="Previous" onClick={prev}><SkipBack size={20} fill="currentColor"/></IconBtn><button className="ns-play" aria-label={playing?'Pause':'Play'} onClick={toggle} disabled={!current&&!catalog.length}>{playing?<Pause size={22} fill="currentColor"/>:<Play size={22} fill="currentColor"/>}</button><IconBtn label="Next" onClick={()=>next()}><SkipForward size={20} fill="currentColor"/></IconBtn><IconBtn label={'Repeat '+repeat} active={repeat!=='off'} onClick={cycle}>{repeat==='one'?<Repeat1 size={18}/>:<Repeat size={18}/>}</IconBtn></div><div className="ns-progress"><span>{time(progress)}</span><input aria-label="Playback position" type="range" min="0" max={Math.max(1,duration)} step=".1" value={Math.min(progress,Math.max(1,duration))} onChange={e=>seek(e.target.value)} disabled={!current}/><span>{time(duration)}</span></div></div><div className="ns-player-end"><IconBtn label={isLiked(current)?'Unlike':'Like'} disabled={!current} active={isLiked(current)} onClick={()=>toggleLike(current)}><Heart size={20} fill={isLiked(current)?'currentColor':'none'}/></IconBtn><IconBtn label="Mute or unmute" onClick={()=>setVolume(v=>v?0:.75)}>{volume?<Volume2 size={20}/>:<VolumeX size={20}/>}</IconBtn><input aria-label="Volume" type="range" min="0" max="1" step=".01" value={volume} onChange={e=>setVolume(Number(e.target.value))}/><IconBtn label="Lyrics" disabled={!current} onClick={()=>navigate('lyrics')}><Music2 size={18}/></IconBtn><IconBtn label="DJ and equalizer" onClick={()=>navigate('dj')}><Settings size={18}/></IconBtn><IconBtn label="Expand player" disabled={!current} onClick={()=>setExpanded(true)}><Maximize2 size={18}/></IconBtn></div></div>
-    <nav className="ns-mobile-nav">{mobileNavigation(nav).map(([id,label,Icon])=><button key={id} className={page===id?'selected':''} onClick={()=>navigate(id)}><Icon size={21}/>{label}</button>)}</nav>
-    {notice&&<div className="ns-toast" role="status">{notice}<IconBtn label="Dismiss" onClick={()=>setNotice('')}><X size={17}/></IconBtn></div>}
-    {expanded&&current&&<ImmersivePlayer track={current} playing={playing} buffering={buffering} progress={progress} duration={duration} volume={volume} setVolume={setVolume} toggle={toggle} next={()=>next()} prev={prev} seek={seek} shuffle={shuffle} toggleShuffle={()=>setShuffle(v=>!v)} repeat={repeat} cycle={cycle} liked={isLiked(current)} toggleLike={()=>toggleLike(current)} queue={queue} playTrack={start} removeTrack={id=>setQueue(v=>v.filter(t=>t.id!==id))} onClose={()=>{setExpanded(false);requestAnimationFrame(()=>miniRef.current?.focus())}}/>}
-    {adding&&<div className="ns-overlay" role="dialog" aria-modal="true" aria-label="Add to playlist"><div className="ns-dialog"><div className="ns-sectionhead"><h2>Save to playlist</h2><IconBtn label="Close" onClick={()=>setAdding(null)}><X/></IconBtn></div>{lists.map(l=><button className="ns-secondary" key={l.id} onClick={()=>addToList(l.id,adding)}>{l.name}</button>)}{!lists.length&&<><p>Create a playlist first in your library.</p><button className="ns-primary" onClick={()=>{setAdding(null);navigate('library')}}>Open library</button></>}</div></div>}
-  </div>
+  function trackList(items, emptyText, remove) {
+    if (!items.length) return <div className="ns-empty"><Disc3 size={32} /><p>{emptyText}</p><Link className="ns-secondary" to="/app/search">Explore music</Link></div>;
+    return <div className="ns-table">{items.map((track, index) => {
+      const active = current?.id === track.id;
+      return <div className={'ns-track' + (active ? ' current' : '')} key={track.id}>
+        <button className="ns-rowmain" onClick={() => active ? toggle() : start(track, items)}
+          aria-label={(active && playing ? 'Pause ' : 'Play ') + track.title}>
+          <span className="ns-number">{active && playing ? <Pause size={15} /> : index + 1}</span>
+          <Cover track={track} /><span className="ns-title"><strong>{track.title}</strong><small>{track.artist}</small></span>
+          <span className="ns-genre">{track.genre}</span><span className="ns-time">{time(track.duration)}</span>
+        </button>
+        <IconBtn label={isLiked(track) ? 'Unlike' : 'Like'} active={isLiked(track)} onClick={() => toggleLike(track)}><Heart size={17} fill={isLiked(track) ? 'currentColor' : 'none'} /></IconBtn>
+        <IconBtn label="Add to queue" onClick={() => enqueue(track)}><ListMusic size={18} /></IconBtn>
+        <IconBtn label="Add to playlist" onClick={() => setAdding(track)}><Plus size={18} /></IconBtn>
+        {remove && <IconBtn label="Remove track" onClick={() => remove(track)}><X size={16} /></IconBtn>}
+      </div>;
+    })}</div>;
+  }
+  function tiles(items) {
+    return <div className="ns-grid">{items.map(track => <button className="ns-tile" key={track.id}
+      onClick={() => current?.id === track.id ? toggle() : start(track, items)}>
+      <Cover track={track} /><strong>{track.title}</strong><small>{track.artist}</small>
+    </button>)}</div>;
+  }
+
+  return <div className="ns-shell">
+    <a href="#workspace" className="skip-link">Skip to music</a>
+    <audio ref={audio} preload="metadata" onPlay={() => { setPlaying(true); setBuffering(false); }}
+      onPause={() => setPlaying(false)} onWaiting={() => setBuffering(true)}
+      onPlaying={() => {
+        setBuffering(false);
+        if (current) setHistory(v => v[0]?.id === current.id ? v : [current, ...v.filter(x => x.id !== current.id)].slice(0, 50));
+      }} onCanPlay={() => setBuffering(false)} onTimeUpdate={trackProgress}
+      onLoadedMetadata={e => { if (Number.isFinite(e.currentTarget.duration)) setDuration(e.currentTarget.duration); }}
+      onEnded={() => next(true)} onError={recoverAudio} />
+    <Sidebar lists={lists} name={profile?.name || username} username={username} openQueue={() => setShowQueue(true)} />
+    <main id="workspace" className="ns-main" ref={mainRef} tabIndex="-1"><div className="ns-content" key={page + (listId || '')}>
+      {page === 'home' && <HomeView {...{ catalog, loading, error, retry, find, start, tiles, personal, history, artists }} />}
+      {page === 'search' && <>
+        <PageHeading title="Search" />
+        <form role="search" className="ns-searchbox" onSubmit={e => { e.preventDefault(); rememberQuery(query); }}>
+          <Search size={22} /><input ref={searchRef} value={query} aria-label="Search music" maxLength={160}
+            placeholder="Songs, artists, languages…" onChange={e => setQuery(e.target.value)} />
+          {query && <IconBtn label="Clear search" onClick={() => { setQuery(''); searchRef.current?.focus(); }}><X size={18} /></IconBtn>}
+        </form>
+        {query.trim() && <section className="ns-section" aria-live="polite">
+          {searching ? <div className="ns-empty compact-state" role="status">Searching music…</div>
+            : searchError ? <div className="ns-empty compact-state" role="alert">{searchError}<button className="ns-secondary" onClick={retry}>Retry search</button></div>
+            : <><h2>{results.length} {results.length === 1 ? 'result' : 'results'} for “{query}”</h2>
+              {results.length ? trackList(results) : <p className="ns-empty">No playable matches. Try another title or artist.</p>}</>}
+        </section>}
+        {!query.trim() && recentQueries.length > 0 && <section className="ns-section">
+          <div className="ns-sectionhead"><h2>Recent searches</h2><button className="ns-link" onClick={() => setRecentQueries([])}>Clear</button></div>
+          <div className="artist-chips">{recentQueries.map(q => <button key={q} className="ns-secondary" onClick={() => find(q)}><Clock3 size={15} />{q}</button>)}</div>
+        </section>}
+        <RegionalDiscovery onSearch={find} query={query} compact />
+        {!query.trim() && <MoodPicker find={find} />}
+        {query.trim() && !searching && results.length < 5 && <GlobalCatalog query={query} tracks={results} />}
+      </>}
+      {page === 'trending' && <><PageHeading title="Browse" detail="This week’s trending tracks on Audius." />
+        <CatalogFeedback {...{ loading, error, retry }} />{catalog.length > 0 && trackList(catalog)}</>}
+      {page === 'archive' && <><PageHeading title="Open music" /><OpenArchive onPlay={start} onLike={toggleLike} onQueue={enqueue} /></>}
+      {page === 'for-you' && <><PageHeading title="For you" detail="A mix shaped by the tracks you like, play and skip." />
+        <div className="ns-actions"><button className="ns-primary" disabled={!personal.length} onClick={() => start(personal[0], personal)}><Play size={17} />Play your mix</button>
+          <button className="ns-secondary" onClick={() => { setSignals({}); setHistory([]); setNotice('Listening history and signals cleared. Your likes are saved.'); }}>Reset listening signals</button></div>
+        {trackList(personal, 'Play a few tracks to start shaping your mix.')}</>}
+      {page === 'library' && <LibraryView {...{ liked, history, lists, newName, setNewName, createList }} openQueue={() => setShowQueue(true)} />}
+      {page === 'liked' && <><PageHeading title="Liked songs" detail={trackCount(liked.length)} />{trackList(liked, 'Tap the heart beside a track to save it here.')}</>}
+      {page === 'history' && <><PageHeading title="Recently played" />{trackList(history, 'Your listening history will appear here after you play a track.')}</>}
+      {page === 'lyrics' && <><PageHeading title="Lyrics" /><LyricsStudio track={current} progress={progress} seek={seek} /></>}
+      {page === 'dj' && <DJStudio preferredPreset={suggestPreset(current?.genre)} onActivate={() => audio.current?.pause()} />}
+      {page === 'playlist' && (activeList ? <>
+        <PageHeading title={activeList.name} detail={trackCount(activeList.tracks.length) + ' · Playlist'} />
+        <div className="ns-actions"><button className="ns-primary" disabled={!activeList.tracks.length} onClick={() => start(activeList.tracks[0], activeList.tracks)}><Play size={17} />Play playlist</button>
+          <button className="ns-secondary" onClick={() => { setLists(v => v.filter(item => item.id !== listId)); navigate('library'); }}>Delete playlist</button></div>
+        {trackList(activeList.tracks, 'Use the plus beside a track to add it to this playlist.', track => setLists(v => v.map(item =>
+          item.id === listId ? { ...item, tracks: item.tracks.filter(t => t.id !== track.id) } : item)))}
+      </> : <><PageHeading title="Playlist unavailable" /><Link className="ns-secondary" to="/app/library">Open library</Link></>)}
+      {page === 'profile' && <SettingsView {...{ username, profile, setProfile, logout, auto, setAuto, sleepMinutes, setSleepMinutes, sleepUntil, setSleepUntil }} notify={setNotice} />}
+      {!['home','search','trending','archive','for-you','library','liked','history','lyrics','dj','playlist','profile'].includes(page) &&
+        <><PageHeading title="Page unavailable" /><Link className="ns-primary" to="/app">Open player</Link></>}
+      <footer className="ns-footer"><Link to="/">Namsify</Link><div><a href="https://audius.co" target="_blank" rel="noreferrer">Audius</a>
+        <a href="https://archive.org" target="_blank" rel="noreferrer">Internet Archive</a><a href="/privacy.html" target="_blank" rel="noreferrer">Privacy</a><a href="/terms.html" target="_blank" rel="noreferrer">Terms</a></div></footer>
+    </div></main>
+    {(current || queue.length > 0) && <section className="ns-player" aria-label="Music player">
+      <button className="ns-playing" ref={miniRef} onClick={() => setExpanded(true)} disabled={!current} aria-label={current ? 'Expand ' + current.title : 'Nothing playing'}>
+        <Cover track={current} /><span><strong>{current?.title || 'Nothing playing'}</strong><small>{current?.artist || 'Play your queue'}</small></span>
+      </button>
+      <div className="ns-player-mid"><div className="ns-controls">
+        <IconBtn label="Shuffle" active={shuffle} onClick={() => setShuffle(v => !v)}><Shuffle size={17} /></IconBtn>
+        <IconBtn label="Previous" onClick={prev}><SkipBack size={19} fill="currentColor" /></IconBtn>
+        <button className="ns-play" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>{playing ? <Pause size={19} fill="currentColor" /> : <Play size={19} fill="currentColor" />}</button>
+        <IconBtn label="Next" onClick={() => next()}><SkipForward size={19} fill="currentColor" /></IconBtn>
+        <IconBtn label={'Repeat ' + repeat} active={repeat !== 'off'} onClick={cycle}>{repeat === 'one' ? <Repeat1 size={17} /> : <Repeat size={17} />}</IconBtn>
+      </div><div className="ns-progress"><span>{time(progress)}</span><input aria-label="Playback position" type="range" min="0" max={Math.max(1,duration)}
+        step=".1" value={Math.min(progress,Math.max(1,duration))} onChange={e => seek(e.target.value)} disabled={!current} /><span>{time(duration)}</span></div></div>
+      <div className="ns-player-end">
+        <IconBtn label="Play queue" onClick={() => setShowQueue(true)}><ListMusic size={19} /></IconBtn>
+        <IconBtn label="Mute or unmute" onClick={() => setVolume(v => v ? 0 : .75)}>{volume ? <Volume2 size={18} /> : <VolumeX size={18} />}</IconBtn>
+        <input aria-label="Volume" type="range" min="0" max="1" step=".01" value={volume} onChange={e => setVolume(Number(e.target.value))} />
+        <IconBtn label="Expand player" disabled={!current} onClick={() => setExpanded(true)}><Maximize2 size={17} /></IconBtn>
+      </div>
+    </section>}
+    <MobileNav />
+    {notice && <div className="ns-toast" role="status">{notice}<IconBtn label="Dismiss" onClick={() => setNotice('')}><X size={16} /></IconBtn></div>}
+    {expanded && current && <ImmersivePlayer track={current} playing={playing} buffering={buffering} progress={progress} duration={duration}
+      volume={volume} setVolume={setVolume} toggle={toggle} next={() => next()} prev={prev} seek={seek}
+      shuffle={shuffle} toggleShuffle={() => setShuffle(v => !v)} repeat={repeat} cycle={cycle}
+      liked={isLiked(current)} toggleLike={() => toggleLike(current)} queue={queue} playTrack={start}
+      removeTrack={id => setQueue(v => v.filter(t => t.id !== id))}
+      onClose={() => { setExpanded(false); requestAnimationFrame(() => miniRef.current?.focus()); }} />}
+    {showQueue && <Dialog title="Play queue" close={() => setShowQueue(false)}>
+      {current && <p className="queue-now">Playing · {current.title}</p>}
+      {queue.filter(t => t.id !== current?.id).map(t => <div className="queue-row" key={t.id}>
+        <button onClick={() => start(t)}><Cover track={t} /><span><strong>{t.title}</strong><small>{t.artist}</small></span></button>
+        <IconBtn label={'Remove ' + t.title} onClick={() => setQueue(v => v.filter(x => x.id !== t.id))}><X size={17} /></IconBtn>
+      </div>)}
+      {!queue.some(t => t.id !== current?.id) && <p>Add tracks with the queue button beside a song.</p>}
+    </Dialog>}
+    {adding && <Dialog title="Save to playlist" close={() => setAdding(null)}>
+      {lists.map(item => <button className="playlist-choice" key={item.id} onClick={() => addToList(item.id, adding)}><ListMusic size={18} />{item.name}</button>)}
+      {!lists.length && <><p>Create a playlist to save this track.</p><Link className="ns-primary" to="/app/library" onClick={() => setAdding(null)}>Open library</Link></>}
+    </Dialog>}
+  </div>;
 }
