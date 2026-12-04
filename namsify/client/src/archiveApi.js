@@ -1,7 +1,28 @@
 const ARCHIVE='https://archive.org';
+const licenseOrigins = [
+  'https://creativecommons.org', 'http://creativecommons.org',
+  'https://www.creativecommons.org', 'http://www.creativecommons.org',
+];
+const licensePaths = [
+  '/publicdomain/zero/1.0', '/publicdomain/mark/1.0',
+  '/licenses/by/2.0', '/licenses/by/2.5', '/licenses/by/3.0', '/licenses/by/4.0',
+];
+// Anchor the wildcard at the end. The Archive rejects searches that start with one.
+const licensePrefixes = ['/publicdomain/zero/', '/publicdomain/mark/', '/licenses/by/'];
+const licenseQuery = licenseOrigins.flatMap(origin => licensePrefixes.map(prefix => {
+  const escapedPrefix = (origin + prefix).replace(/[:/]/g, '\\$&');
+  return 'licenseurl:' + escapedPrefix + '*';
+})).join(' OR ');
 const scalar=v=>typeof v==='string'?v:Array.isArray(v)?v.find(x=>typeof x==='string')||'':'';
-export function allowedLicense(v){
- try{const u=new URL(scalar(v));if(u.hostname!=='creativecommons.org'&&u.hostname!=='www.creativecommons.org')return '';if(!['http:','https:'].includes(u.protocol))return '';const p=u.pathname.replace(/\/$/,'');if(/^\/publicdomain\/(zero|mark)\/1\.0$/.test(p)||/^\/licenses\/by\/(2\.0|2\.5|3\.0|4\.0)$/.test(p))return 'https://creativecommons.org'+p+'/';return ''}catch{return ''}
+export function allowedLicense(value) {
+  try {
+    const url = new URL(scalar(value));
+    const path = url.pathname.replace(/\/$/, '');
+    if (licenseOrigins.includes(url.origin) && licensePaths.includes(path)) {
+      return 'https://creativecommons.org' + path + '/';
+    }
+  } catch { /* An item can omit its license or supply an invalid URL. */ }
+  return '';
 }
 const validId=v=>typeof v==='string'&&/^[a-zA-Z0-9_.-]{1,180}$/.test(v)&&v!=='.'&&v!=='..';
 const restricted=v=>v===true||v===1||['true','1','yes'].includes(String(v).toLowerCase());
@@ -9,9 +30,11 @@ async function json(url,signal){const deadline=AbortSignal.timeout(12000);const 
 export async function archiveSearch(query,signal){
  const safe=String(query||'').trim().slice(0,100).replace(/[^\p{L}\p{M}\p{N}\s]/gu,' ').trim();
  if(!safe)return [];
- const q='mediatype:audio AND (collection:netlabels OR collection:opensource_audio) AND (licenseurl:*creativecommons.org/publicdomain/zero/* OR licenseurl:*creativecommons.org/publicdomain/mark/* OR licenseurl:*creativecommons.org/licenses/by/*) AND (title:("'+safe+'") OR creator:("'+safe+'") OR subject:("'+safe+'"))';
+ const q='mediatype:audio AND (collection:netlabels OR collection:opensource_audio) AND ('+licenseQuery+') AND (title:("'+safe+'") OR creator:("'+safe+'") OR subject:("'+safe+'"))';
  const u=new URL(ARCHIVE+'/advancedsearch.php');u.searchParams.set('q',q);for(const field of ['identifier','title','creator','licenseurl'])u.searchParams.append('fl[]',field);u.searchParams.set('rows','25');u.searchParams.set('output','json');
- const d=await json(u,signal);return (Array.isArray(d.response?.docs)?d.response.docs:[]).filter(t=>validId(t.identifier)&&allowedLicense(t.licenseurl)).map(t=>({id:t.identifier,title:scalar(t.title)||t.identifier,artist:scalar(t.creator)||'Unknown creator',license:allowedLicense(t.licenseurl)}))
+ const d=await json(u,signal);
+ if (!Array.isArray(d?.response?.docs)) throw Error('Open archive is temporarily unavailable.');
+ return d.response.docs.filter(t=>validId(t.identifier)&&allowedLicense(t.licenseurl)).map(t=>({id:t.identifier,title:scalar(t.title)||t.identifier,artist:scalar(t.creator)||'Unknown creator',license:allowedLicense(t.licenseurl)}))
 }
 export function archiveTracks(id,data){
  if(!validId(id)||!data||restricted(data.is_dark))return [];
