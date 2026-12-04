@@ -3,35 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#000000" />
-    <meta name="description" content="namsify — music that moves you. Independent music, on your terms." />
+    <meta name="theme-color" content="#f7f4ed" />
+    <meta name="description" content="Discover independent music, save a device library, and mix your own tracks in Namsify." />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="namsify" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <title>Namsify — Find your frequency</title>
+    <title>Namsify — Find your next repeat</title>
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/namsify-mark.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    
   </head>
   <body>
     <div id="root"></div>
     
     <script>window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__namsifyInstallPrompt=e;});window.addEventListener("appinstalled",function(){window.__namsifyInstallPrompt=null;});</script>
     <script type="module" src="/src/main.jsx"></script>
-    <!-- Service Worker Registration -->
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js')
-            .then(reg => console.info('Namsify service worker registered'))
-            .catch(err => console.warn('SW registration failed:', err));
-        });
-      }
-    </script>
   </body>
 </html>
