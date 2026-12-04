@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Disc3, Eye, EyeOff, Headphones, Library, LockKeyhole, Search, SlidersHorizontal } from 'lucide-react';
 import { createProfile, hasGuestLibrary, loginProfile } from './deviceProfiles.js';
 import turntable from './assets/turntable.webp';
+import { publicPages } from '../site.config.mjs';
 import './entry.css';
 
 export function Brand({ to = '/' }) {
@@ -12,7 +13,7 @@ export function Brand({ to = '/' }) {
 }
 
 function LegalLinks() {
-  return <footer className="entry-footer"><span>Namsify</span><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></footer>;
+  return <footer className="entry-footer google-anno-skip"><span>Namsify</span><a href="/listening-guide.html">Listening guide</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></footer>;
 }
 
 const shortcuts = [
@@ -21,8 +22,8 @@ const shortcuts = [
   { title: 'DJ Studio', detail: 'Mix your own audio on two decks.', to: '/app/dj', icon: SlidersHorizontal },
 ];
 
-export function Landing({ signedIn }) {
-  useEffect(() => { document.title = 'Namsify — Find your next repeat'; }, []);
+export function Landing({ signedIn, artwork = turntable }) {
+  useEffect(() => { document.title = publicPages[0].title; }, []);
   return <main className="entry landing">
     <div className="entry-wrap">
       <div className="landing-hero">
@@ -31,19 +32,19 @@ export function Landing({ signedIn }) {
           <div className="landing-copy">
             <p className="kicker"><span className="rule" />Independent music player</p>
             <h1>Find your<br />next <em>repeat.</em></h1>
-            <p className="lead-text">Dig through independent releases, build a library, and mix your own tracks.</p>
-            <div className="entry-actions">
+            <p className="lead-text">Discover independent music, save playlists on your device, and mix your own tracks.</p>
+            <div className="entry-actions google-anno-skip">
               <Link className="button-dark" to="/app"><Headphones size={18} />{signedIn ? 'Open player' : 'Start listening'}</Link>
               <Link className="button-outline" to={signedIn ? '/app/profile' : '/login'}>{signedIn ? 'Your profile' : 'Log in'}</Link>
             </div>
           </div>
         </div>
-        <figure className="landing-art">
-          <img src={turntable} alt="The stylus on a translucent red record" fetchPriority="high" />
+        <figure className="landing-art google-anno-skip">
+          <img src={artwork} alt="The stylus on a translucent red record" fetchpriority="high" />
           <Link to="/app/trending" className="art-link"><span className="art-disc"><Disc3 /></span><span><small>Audius</small><strong>Browse the weekly chart</strong></span></Link>
         </figure>
       </div>
-      <nav className="entry-shortcuts" aria-label="Explore Namsify">
+      <nav className="entry-shortcuts google-anno-skip" aria-label="Explore Namsify">
         {shortcuts.map(({ title, detail, to, icon: Icon }) => <Link key={to} to={to}>
           <Icon size={22} strokeWidth={1.6} /><span><strong>{title}</strong><small>{detail}</small></span>
         </Link>)}

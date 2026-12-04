@@ -17,7 +17,8 @@ self.addEventListener('fetch', event => {
 
   const route = url.pathname;
   if (request.mode === 'navigate' && /^\/(?:login\/?|signup\/?|app(?:\/.*)?)?$/.test(route)) {
-    event.respondWith(fetch(request).catch(() => caches.open(cacheName).then(cache => cache.match('/index.html'))));
+    const fallback = route === '/' ? '/index.html' : '/player.html';
+    event.respondWith(fetch(request).catch(() => caches.open(cacheName).then(cache => cache.match(fallback))));
   } else if (build.urls.includes(route) && !url.search) {
     event.respondWith(caches.open(cacheName).then(async cache => (await cache.match(request)) || fetch(request)));
   }

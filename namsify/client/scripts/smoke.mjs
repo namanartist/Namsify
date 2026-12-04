@@ -138,6 +138,21 @@ async function checkSession(viewport) {
   } finally { await context.close(); }
 }
 
+async function checkPublicDocuments() {
+  const context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: 'block' });
+  try {
+    const page = await context.newPage();
+    await page.goto(base);
+    await page.getByRole('heading', { name: 'Find your next repeat.' }).waitFor();
+    await page.getByRole('link', { name: 'Listening guide' }).click();
+    await page.getByRole('heading', { name: 'Your listening guide' }).waitFor();
+    await page.getByRole('link', { name: 'Search', exact: true }).click();
+    assert.equal(new URL(page.url()).pathname, '/app/search');
+    assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex,nofollow');
+    assert.equal(await page.locator('script[src="/public-page.js"]').count(), 0);
+  } finally { await context.close(); }
+}
+
 async function checkOfflineLaunch() {
   const context = await browser.newContext();
   try {
@@ -154,6 +169,7 @@ async function checkOfflineLaunch() {
 
 try {
   await Promise.all([checkSession({ width: 1440, height: 900 }), checkSession({ width: 390, height: 844 })]);
+  await checkPublicDocuments();
   await checkOfflineLaunch();
   console.log('Desktop, mobile viewport, profile isolation, fixture playback and offline PWA routes passed.');
 } finally { await browser.close(); }

@@ -10,7 +10,7 @@
     "test": "node --test tests/*.test.js",
     "prebuild": "node scripts/generate-icons.mjs",
     "verify:dist": "node scripts/verify-dist.mjs",
-    "postbuild": "node scripts/build-worker.mjs && npm run verify:dist"
+    "postbuild": "node scripts/build-public.mjs && node scripts/build-worker.mjs && npm run verify:dist"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.0",

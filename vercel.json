@@ -38,19 +38,19 @@
   "rewrites": [
     {
       "source": "/login",
-      "destination": "/index.html"
+      "destination": "/player.html"
     },
     {
       "source": "/signup",
-      "destination": "/index.html"
+      "destination": "/player.html"
     },
     {
       "source": "/app",
-      "destination": "/index.html"
+      "destination": "/player.html"
     },
     {
       "source": "/app/:path*",
-      "destination": "/index.html"
+      "destination": "/player.html"
     }
   ]
 }
