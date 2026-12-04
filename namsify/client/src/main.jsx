@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App from './App.jsx';
+import NamsifyRoutes from './Routes.jsx';
 import './index.css';
 
 class AppErrorBoundary extends React.Component {
@@ -11,6 +11,12 @@ class AppErrorBoundary extends React.Component {
 }
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <AppErrorBoundary><App /></AppErrorBoundary>
+    <AppErrorBoundary><NamsifyRoutes /></AppErrorBoundary>
   </React.StrictMode>
 );
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(error => console.warn('Offline launch unavailable', error));
+  });
+}
