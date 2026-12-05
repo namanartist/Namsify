@@ -4,6 +4,10 @@ import { Clock3, Disc3, Heart, ListMusic, Maximize2, Music2, Pause, Play, Plus, 
 import { trending } from './musicApi';
 import { unifiedSearch as search, suggestPreset } from './smartAudio.js';
 import PlaybackEqualizer from './PlaybackEqualizer.jsx';
+import { Share2, Users } from 'lucide-react';
+import { trackLink, shareLink, trackRef, decodeTrackRef } from './sharedTrack.js';
+import SharedTrack from './SharedTrack.jsx';
+import ListenTogether from './ListenTogether.jsx';
 import { warmAudioOrigin } from './playbackWarmup.js';
 import { useSaved } from './useLibrary.js';
 import { recommend, preferenceTerms } from './recommend';
@@ -52,7 +56,7 @@ export default function App({ username, logout }){
     mainRef.current?.scrollTo({ top: 0 });
     if (page === 'search') searchRef.current?.focus();
     else mainRef.current?.focus({ preventScroll: true });
-    if (page === 'dj') audio.current?.pause();
+    if (page === 'dj' || page === 'together') audio.current?.pause();
     setExpanded(false);
     setShowQueue(false);
     setAdding(null);
@@ -97,7 +101,7 @@ export default function App({ username, logout }){
   function addToList(id,t){setLists(v=>v.map(l=>l.id===id&&!l.tracks.some(x=>x.id===t.id)?{...l,tracks:[...l.tracks,t]}:l));setAdding(null);setNotice('Saved to playlist')}
   useEffect(() => {
     function handleKey(event) {
-      if (expanded || document.querySelector('dialog[open]') || event.target?.isContentEditable) return;
+      if (page==='together' || expanded || document.querySelector('dialog[open]') || event.target?.isContentEditable) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         navigate('search');
@@ -114,7 +118,7 @@ export default function App({ username, logout }){
     if (!('mediaSession' in navigator) || !current) return;
     const media = navigator.mediaSession;
     const handlers = {
-      play: () => { if (page !== 'dj') audio.current?.play().catch(() => {}); },
+      play: () => { if (page !== 'dj' && page !== 'together') audio.current?.play().catch(() => {}); },
       pause: () => audio.current?.pause(), nexttrack: () => next(), previoustrack: prev, seekto: e => seek(e.seekTime),
     };
     try {
@@ -136,6 +140,8 @@ export default function App({ username, logout }){
   const artists = useMemo(() => [...new Map(catalog.map(t => [t.artist, t])).values()].slice(0, 8), [catalog]);
   const retry = () => setReload(v => v + 1);
 
+  async function shareTrack(t){try{const result=await shareLink(trackLink(t),t.title+' · Namsify');if(result)setNotice(result)}catch(e){setNotice(e.message)}}
+  function openRoom(){setExpanded(false);navigate('together')}
   function trackList(items, emptyText, remove) {
     if (!items.length) return <div className="ns-empty"><Disc3 size={32} /><p>{emptyText}</p><Link className="ns-secondary" to="/app/search">Explore music</Link></div>;
     return <div className="ns-table">{items.map((track, index) => {
@@ -150,6 +156,7 @@ export default function App({ username, logout }){
         <IconBtn label={isLiked(track) ? 'Unlike' : 'Like'} active={isLiked(track)} onClick={() => toggleLike(track)}><Heart size={17} fill={isLiked(track) ? 'currentColor' : 'none'} /></IconBtn>
         <IconBtn label="Add to queue" onClick={() => enqueue(track)}><ListMusic size={18} /></IconBtn>
         <IconBtn label="Add to playlist" onClick={() => setAdding(track)}><Plus size={18} /></IconBtn>
+        {trackRef(track) && <IconBtn label={'Share '+track.title} onClick={()=>shareTrack(track)}><Share2 size={17}/></IconBtn>}
         {remove && <IconBtn label="Remove track" onClick={() => remove(track)}><X size={16} /></IconBtn>}
       </div>;
     })}</div>;
@@ -174,6 +181,9 @@ export default function App({ username, logout }){
       onEnded={() => next(true)} onError={recoverAudio} />
     <Sidebar lists={lists} name={profile?.name || username} username={username} openQueue={() => setShowQueue(true)} />
     <main id="workspace" className="ns-main" ref={mainRef} tabIndex="-1"><div className="ns-content" key={page + (listId || '')}>
+      {page === 'shared' && <SharedTrack reference={decodeTrackRef(listId||'')} onPlay={start}/>}
+      {page === 'together' && <ListenTogether key={listId||'new'} id={listId||''} current={current} catalog={catalog} go={navigate} notify={setNotice}/>}
+      {page === 'home' && <div className="ns-actions"><button className="ns-secondary" onClick={openRoom}><Users size={18}/>Listen together</button></div>}
       {page === 'home' && <HomeView {...{ catalog, loading, error, retry, find, start, tiles, personal, history, artists }} />}
       {page === 'search' && <>
         <PageHeading title="Search" />
@@ -215,12 +225,12 @@ export default function App({ username, logout }){
           item.id === listId ? { ...item, tracks: item.tracks.filter(t => t.id !== track.id) } : item)))}
       </> : <><PageHeading title="Playlist unavailable" /><Link className="ns-secondary" to="/app/library">Open library</Link></>)}
       {page === 'profile' && <SettingsView {...{ username, profile, setProfile, logout, auto, setAuto, sleepMinutes, setSleepMinutes, sleepUntil, setSleepUntil }} notify={setNotice} />}
-      {!['home','search','trending','archive','for-you','library','liked','history','dj','playlist','profile'].includes(page) &&
+      {!['home','search','trending','archive','for-you','library','liked','history','dj','playlist','profile','shared','together'].includes(page) &&
         <><PageHeading title="Page unavailable" /><Link className="ns-primary" to="/app">Open player</Link></>}
       <footer className="ns-footer"><Link to="/app">Namsify</Link><div><a href="https://audius.co" target="_blank" rel="noreferrer">Audius</a>
         <a href="https://archive.org" target="_blank" rel="noreferrer">Internet Archive</a><a href="/privacy.html" target="_blank" rel="noreferrer">Privacy</a><a href="/terms.html" target="_blank" rel="noreferrer">Terms</a></div></footer>
     </div></main>
-    {(current || queue.length > 0) && <section className="ns-player" aria-label="Music player">
+    {page!=='together' && (current || queue.length > 0) && <section className="ns-player" aria-label="Music player">
       <button className="ns-playing" ref={miniRef} onClick={() => setExpanded(true)} disabled={!current} aria-label={current ? 'Expand ' + current.title : 'Nothing playing'}>
         <Cover track={current} /><span><strong>{current?.title || 'Nothing playing'}</strong><small>{current?.artist || 'Play your queue'}</small></span>{current && <PlaybackEqualizer playing={playing && !buffering} />}
       </button>
@@ -233,6 +243,7 @@ export default function App({ username, logout }){
       </div><div className="ns-progress"><span>{time(progress)}</span><input aria-label="Playback position" type="range" min="0" max={Math.max(1,duration)}
         step=".1" value={Math.min(progress,Math.max(1,duration))} onChange={e => seek(e.target.value)} disabled={!current} /><span>{time(duration)}</span></div></div>
       <div className="ns-player-end">
+        <IconBtn label="Share song" disabled={!trackRef(current)} onClick={()=>shareTrack(current)}><Share2 size={18}/></IconBtn>
         <IconBtn label="Play queue" onClick={() => setShowQueue(true)}><ListMusic size={19} /></IconBtn>
         <IconBtn label="Mute or unmute" onClick={() => setVolume(v => v ? 0 : .75)}>{volume ? <Volume2 size={18} /> : <VolumeX size={18} />}</IconBtn>
         <input aria-label="Volume" type="range" min="0" max="1" step=".01" value={volume} onChange={e => setVolume(Number(e.target.value))} />
@@ -245,7 +256,7 @@ export default function App({ username, logout }){
       volume={volume} setVolume={setVolume} toggle={toggle} next={() => next()} prev={prev} seek={seek}
       shuffle={shuffle} toggleShuffle={() => setShuffle(v => !v)} repeat={repeat} cycle={cycle}
       liked={isLiked(current)} toggleLike={() => toggleLike(current)} queue={queue} playTrack={start}
-      removeTrack={id => setQueue(v => v.filter(t => t.id !== id))}
+      removeTrack={id => setQueue(v => v.filter(t => t.id !== id))} onShare={trackRef(current)?()=>shareTrack(current):undefined} onTogether={openRoom}
       onClose={() => { setExpanded(false); requestAnimationFrame(() => miniRef.current?.focus()); }} />}
     {showQueue && <Dialog title="Play queue" close={() => setShowQueue(false)}>
       {current && <p className="queue-now">Playing · {current.title}</p>}
