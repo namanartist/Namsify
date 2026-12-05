@@ -78,8 +78,15 @@ async function checkSession(viewport) {
     await page.keyboard.press('Escape');
     await button('Play ' + track.title).click();
     await page.waitForFunction(() => document.querySelector('audio')?.currentTime > 0);
+    await player.locator('.ns-equalizer[data-playing="true"]').waitFor();
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none');
     await button('Expand ' + track.title).click();
     await page.getByRole('dialog', { name: 'Now playing' }).getByRole('heading', { name: track.title }).waitFor();
+    const nowPlaying = page.getByRole('dialog', { name: 'Now playing' });
+    await nowPlaying.locator('.ns-equalizer[data-playing="true"]').waitFor();
+    assert.equal(await nowPlaying.getByRole('button', { name: 'Lyrics', exact: true }).count(), 0);
+    await button('Pause', nowPlaying).click();
+    await nowPlaying.locator('.ns-equalizer[data-playing="false"]').waitFor();
     await button('Close now playing').click();
     await link('Library', nav).click();
     await page.getByRole('link', { name: /Liked songs 1 track/ }).click();
@@ -125,11 +132,15 @@ async function checkSession(viewport) {
     await page.locator('.saved-lists').getByText('Guest crate').waitFor();
     assert.equal(await page.getByText('Profile cuts', { exact: true }).count(), 0);
 
-    for (const [path, title] of [['archive','Open music'], ['for-you','For you'], ['lyrics','Lyrics'], ['dj','DJ Studio.'], ['history','Recently played']]) {
+    for (const [path, title] of [['archive','Open music'], ['for-you','For you'], ['dj','DJ Studio.'], ['history','Recently played']]) {
       await page.goto(new URL('/app/' + path, base).href);
       await heading(title);
       await checkLayout(page);
     }
+    await page.goto(new URL('/app/lyrics', base).href);
+    await page.waitForURL(new URL('/app', base).href);
+    await heading('Listen now.');
+    assert.equal(await page.getByRole('link', { name: 'Lyrics', exact: true }).count(), 0);
     assert.deepEqual(errors, []);
   } catch (error) {
     console.error('Viewport', viewport.width, 'route', new URL(page.url()).pathname,
