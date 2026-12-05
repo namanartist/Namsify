@@ -37,7 +37,7 @@ export default function ListenTogether({id,current,catalog,go,notify}){
     }else if(host&&latest.current&&el&&loaded.current===latest.current.track&&!el.paused){
      data=await api({action:'update',id,host,track:loaded.current,position:el.currentTime||0,playing:!el.seeking&&el.readyState>=3},controller.signal);
     }else data=await api({action:'read',id},controller.signal);
-    if(alive){apply(data.state);setError('')}
+    if(alive){apply(data.state);if(!failed.current)setError('')}
    }catch(e){if(alive)setError(e.message)}
    finally{if(alive)timer=setTimeout(poll,1200)}
   }
@@ -61,7 +61,7 @@ export default function ListenTogether({id,current,catalog,go,notify}){
  useEffect(()=>{sync()},[state,track,enabled]);
  function publish(nextPlaying){
   const el=audio.current;
-  if(!host||!el||!loaded.current||loaded.current!==latest.current?.track)return;
+  if(!host||!el||!loaded.current||loaded.current!==latest.current?.track||(pending.current&&pending.current.track!==loaded.current))return;
   pending.current={track:loaded.current,position:el.currentTime||0,playing:nextPlaying};
  }
  function choose(ref){if(!host||!ref)return;audio.current?.pause();pending.current={track:ref,position:0,playing:false};}
