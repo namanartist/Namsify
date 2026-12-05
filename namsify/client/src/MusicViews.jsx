@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Clock3, Disc3, Heart, Headphones, Library, ListMusic, Mic2, Play, Plus, Radio, Search, Settings, SlidersHorizontal } from 'lucide-react';
+import { Clock3, Disc3, Heart, Headphones, Library, ListMusic, Play, Plus, Radio, Search, Settings, SlidersHorizontal } from 'lucide-react';
 import RegionalDiscovery from './RegionalDiscovery.jsx';
 import InstallApp from './InstallApp.jsx';
 import turntable from './assets/turntable.webp';
@@ -72,7 +72,7 @@ export function LibraryView({ liked, history, lists, newName, setNewName, create
     </form>{lists.length > 0 && <div className="saved-lists">{lists.map(item => <Link to={'/app/playlist/' + encodeURIComponent(item.id)} key={item.id}>
       <ListMusic /><strong>{item.name}</strong><small>{trackCount(item.tracks.length)}</small></Link>)}</div>}</section>
     <section className="ns-section"><h2>Listening tools</h2><div className="tool-links">
-      <Link to="/app/archive"><Disc3 />Open music</Link><Link to="/app/lyrics"><Mic2 />Lyrics</Link>
+      <Link to="/app/archive"><Disc3 />Open music</Link>
       <Link to="/app/dj"><SlidersHorizontal />DJ Studio</Link><button onClick={openQueue}><ListMusic />Play queue</button>
       <Link to="/app/profile"><Settings />Settings</Link>
     </div></section>
