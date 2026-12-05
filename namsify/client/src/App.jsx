@@ -86,7 +86,7 @@ export default function App({ username, logout }){
   function toggle(){const a=audio.current;if(!a)return;if(page==='dj')navigate('home');if(!current){start(queue[0] || catalog[0], queue.length ? queue : catalog);return}if(!a.paused){a.pause();return}if(a.error){start(current);return}a.play().catch(()=>setNotice('Playback unavailable. Try another track.'))}
   function recoverAudio(){setPlaying(false);setBuffering(false);if(!current||page==='dj')return;const f=failureGuard.current;if(f.id!==current.id||f.count>0){setNotice('Track unavailable. Choose another song.');return}f.count++;setNotice('Track unavailable. Press play to retry or choose another.');}
   function next(ended=false){
-    if(page==='dj')return;if(ended&&current)signal(current,'completed');
+    if(page==='dj'||page==='together')return;if(ended&&current)signal(current,'completed');
     if(ended&&repeat==='one'&&current){start(current);return}
     const i=queue.findIndex(t=>t.id===current?.id),other=queue.filter(t=>t.id!==current?.id);
     let t=shuffle&&other.length?other[Math.floor(Math.random()*other.length)]:queue[i+1];
@@ -115,7 +115,7 @@ export default function App({ username, logout }){
     return () => window.removeEventListener('keydown', handleKey);
   });
   useEffect(() => {
-    if (!('mediaSession' in navigator) || !current) return;
+    if (!('mediaSession' in navigator) || !current || page==='together') return;
     const media = navigator.mediaSession;
     const handlers = {
       play: () => { if (page !== 'dj' && page !== 'together') audio.current?.play().catch(() => {}); },
@@ -243,8 +243,8 @@ export default function App({ username, logout }){
       </div><div className="ns-progress"><span>{time(progress)}</span><input aria-label="Playback position" type="range" min="0" max={Math.max(1,duration)}
         step=".1" value={Math.min(progress,Math.max(1,duration))} onChange={e => seek(e.target.value)} disabled={!current} /><span>{time(duration)}</span></div></div>
       <div className="ns-player-end">
-        <IconBtn label="Share song" disabled={!trackRef(current)} onClick={()=>shareTrack(current)}><Share2 size={18}/></IconBtn>
         <IconBtn label="Play queue" onClick={() => setShowQueue(true)}><ListMusic size={19} /></IconBtn>
+        <IconBtn label="Share song" disabled={!trackRef(current)} onClick={()=>shareTrack(current)}><Share2 size={18}/></IconBtn>
         <IconBtn label="Mute or unmute" onClick={() => setVolume(v => v ? 0 : .75)}>{volume ? <Volume2 size={18} /> : <VolumeX size={18} />}</IconBtn>
         <input aria-label="Volume" type="range" min="0" max="1" step=".01" value={volume} onChange={e => setVolume(Number(e.target.value))} />
         <IconBtn label="Expand player" disabled={!current} onClick={() => setExpanded(true)}><Maximize2 size={17} /></IconBtn>
