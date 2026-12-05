@@ -1,8 +1,10 @@
 import { normalizeTrack } from './musicApi.js';
 import { resolveArchive } from './archiveApi.js';
+import { freshArtistTrack } from './artistApi.js';
 export function trackRef(track) {
   if (!track?.id) return null;
   const id=String(track.id);
+  if (track.provider==='Namsify Artists' && /^artist:[0-9a-f-]{36}$/.test(id)) return id;
   if (track.provider==='Audius' && /^[A-Za-z0-9_-]{1,100}$/.test(id)) return 'a:'+id;
   if (track.provider==='Internet Archive' && /^archive:[A-Za-z0-9_.-]{1,180}:.{1,499}$/u.test(id)) return id;
   return null;
@@ -19,6 +21,7 @@ export async function shareLink(url,title='Listen on Namsify') {
   throw Error('Copy this link manually: '+url);
 }
 export async function resolveSharedTrack(ref,signal) {
+  if(/^artist:[0-9a-f-]{36}$/.test(ref)) return freshArtistTrack(ref,signal);
   if(/^a:[A-Za-z0-9_-]{1,100}$/.test(ref)){
     const res=await fetch('https://api.audius.co/v1/tracks/'+encodeURIComponent(ref.slice(2))+'?app_name=Namsify',{signal});
     if(!res.ok)throw Error('Track unavailable.');

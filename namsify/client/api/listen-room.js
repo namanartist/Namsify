@@ -3,7 +3,7 @@ const ttl=4*60*60;
 const token=()=>randomBytes(24).toString('base64url');
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const validToken=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{32}$/.test(x);
-const validRef=x=>typeof x==='string'&&(/^[a]:[A-Za-z0-9_-]{1,100}$/.test(x)||/^archive:[A-Za-z0-9_.-]{1,180}:.{1,499}$/u.test(x));
+const validRef=x=>typeof x==='string'&&(/^[a]:[A-Za-z0-9_-]{1,100}$/.test(x)||/^archive:[A-Za-z0-9_.-]{1,180}:.{1,499}$/u.test(x)||/^artist:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x));
 const key=id=>'namsify:listen:'+id;
 async function redis(...command){
  const url=process.env.UPSTASH_REDIS_REST_URL||process.env.KV_REST_API_URL, secret=process.env.UPSTASH_REDIS_REST_TOKEN||process.env.KV_REST_API_TOKEN;
