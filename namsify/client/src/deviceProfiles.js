@@ -28,17 +28,24 @@ export function hasGuestLibrary() {
 
 function openDatabase() {
   if (!globalThis.crypto?.subtle || !globalThis.indexedDB) {
-    throw new Error('Device profiles need a secure connection and browser storage. Guest listening is available.');
+    throw new Error('Device profiles need a secure connection and browser storage.');
   }
   if (!database) {
     database = new Promise((resolve, reject) => {
-      const request = indexedDB.open('namsify-device-profiles', 1);
-      request.onupgradeneeded = () => {
-        request.result.createObjectStore('profiles', { keyPath: 'username' });
-        const library = request.result.createObjectStore('library', { keyPath: ['username', 'field'] });
-        library.createIndex('username', 'username');
+      const request = indexedDB.open('namsify-device-profiles', 2);
+      request.onupgradeneeded = event => {
+        if (event.oldVersion < 1) {
+          request.result.createObjectStore('profiles', { keyPath: 'username' });
+          const library = request.result.createObjectStore('library', { keyPath: ['username', 'field'] });
+          library.createIndex('username', 'username');
+        }
+        if (event.oldVersion < 2) request.result.createObjectStore('session');
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => {
+        request.result.onversionchange = () => { request.result.close(); database = null; };
+        resolve(request.result);
+      };
+      request.onblocked = () => reject(new Error('Close other Namsify tabs and reopen the app to update device storage.'));
       request.onerror = () => reject(new Error('This browser could not open device storage.'));
     }).catch(error => { database = null; throw error; });
   }
@@ -94,6 +101,9 @@ function profileLibrary(db, username, key, values) {
   }
   return {
     username, read: field => values.get(field), write,
+    async remember() {
+      await transact(db, ['session'], 'readwrite', tx => tx.objectStore('session').put({ username, key, expires: Date.now() + 30 * 86400000 }, 'active'));
+    },
     get unsaved() { return dirty.size > 0; },
     async flush() {
       await pending;
@@ -132,6 +142,28 @@ export async function createProfile(handle, password, copyGuest = false) {
     throw error;
   }
   return profileLibrary(db, username, key, values);
+}
+
+export async function forgetRememberedProfile() {
+  const db = await openDatabase();
+  await transact(db, ['session'], 'readwrite', tx => tx.objectStore('session').delete('active'));
+}
+
+export async function restoreRememberedProfile() {
+  const db = await openDatabase();
+  const saved = await transact(db, ['session'], 'readonly', tx => tx.objectStore('session').get('active'));
+  if (!saved) return null;
+  try {
+    if (!Number.isFinite(saved.expires) || saved.expires <= Date.now()) throw Error('Session expired');
+    const account = await transact(db, ['profiles'], 'readonly', tx => tx.objectStore('profiles').get(saved.username));
+    if (!account || await unseal(saved.key, account.check) !== saved.username) throw Error('Invalid session');
+    const rows = await transact(db, ['library'], 'readonly', tx => tx.objectStore('library').index('username').getAll(saved.username));
+    const entries = await Promise.all(rows.map(async record => [record.field, await unseal(saved.key, record)]));
+    return profileLibrary(db, saved.username, saved.key, new Map(entries));
+  } catch {
+    await forgetRememberedProfile();
+    return null;
+  }
 }
 
 export async function loginProfile(handle, password) {
