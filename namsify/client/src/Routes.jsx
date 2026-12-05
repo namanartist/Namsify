@@ -67,6 +67,7 @@ function Pages() {
       <Route path="/" element={<Landing signedIn={Boolean(session)} />} />
       <Route path="/login" element={auth(false)} />
       <Route path="/signup" element={auth(true)} />
+      <Route path="/app/lyrics" element={<Navigate replace to="/app" />} />
       <Route path="/app/*" element={hint && !session
         ? <Navigate replace to="/login" state={{ returnTo: location.pathname }} />
         : <App key={library.username || 'guest'} username={library.username} logout={logout} />} />
