@@ -21,7 +21,13 @@ android {
         }
     }
     buildTypes {
+        debug {
+            applicationIdSuffix '.preview'
+            versionNameSuffix '-preview'
+            manifestPlaceholders = [appLabel: 'Namsify Preview']
+        }
         release {
+            manifestPlaceholders = [appLabel: 'Namsify']
             if (System.getenv('NAMSIFY_KEYSTORE_PATH')) signingConfig signingConfigs.release
             minifyEnabled false
         }
