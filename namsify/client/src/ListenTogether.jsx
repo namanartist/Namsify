@@ -38,7 +38,7 @@ export default function ListenTogether({id,current,catalog,go,notify}){
      data=await api({action:'update',id,host,track:loaded.current,position:el.currentTime||0,playing:!el.seeking&&el.readyState>=3},controller.signal);
     }else data=await api({action:'read',id},controller.signal);
     if(alive){apply(data.state);if(!failed.current)setError('')}
-   }catch(e){if(alive)setError(e.message)}
+   }catch(e){if(alive){setError(e.message);audio.current?.pause()}}
    finally{if(alive)timer=setTimeout(poll,1200)}
   }
   poll();return()=>{alive=false;controller.abort();clearTimeout(timer)}
@@ -64,10 +64,11 @@ export default function ListenTogether({id,current,catalog,go,notify}){
   if(!host||!el||!loaded.current||loaded.current!==latest.current?.track||(pending.current&&pending.current.track!==loaded.current))return;
   pending.current={track:loaded.current,position:el.currentTime||0,playing:nextPlaying};
  }
+ async function endRoom(){setBusy(true);try{await api({action:'end',id,host});try{sessionStorage.removeItem(hostKey(id))}catch{}go('home')}catch(e){setError(e.message)}finally{setBusy(false)}}
  function choose(ref){if(!host||!ref)return;audio.current?.pause();pending.current={track:ref,position:0,playing:false};}
  async function invite(){try{const msg=await shareLink(new URL('/app/together/'+id,location.origin).href,'Listen together on Namsify');if(msg)notify(msg)}catch(e){setError(e.message)}}
  if(!id)return <section className="ns-section"><h1>Listen together.</h1><p>Start a private listening room and invite other phones or laptops. Each device streams from the original music provider.</p><div className="settings-card"><label className="control-label" htmlFor="room-track">Start with a song</label><select id="room-track" value={selection||trackRef(current)||options[0]?.[0]||''} onChange={e=>setSelection(e.target.value)}>{!options.length&&<option value="">Choose a track in the player first</option>}{options.map(([ref,t])=><option key={ref} value={ref}>{t.title} — {t.artist}</option>)}</select><div className="ns-actions"><button className="ns-primary" disabled={busy||!options.length} onClick={create}>{busy?'Creating…':'Create listening room'}</button></div>{error&&<p role="alert">{error}</p>}</div></section>;
- return <section className="ns-section"><h1>Listen together.</h1><p>{host?'You are the host. Control the song, play, pause and seek.':'Following the host. Tap enable playback to start listening.'}</p><div className="ns-actions"><button className="ns-secondary" onClick={invite}>Share room link</button><Link className="ns-secondary" to="/app">Leave room</Link></div><div className="settings-card">
+ return <section className="ns-section"><h1>Listen together.</h1><p>{host?'You are the host. Control the song, play, pause and seek.':'Following the host. Tap enable playback to start listening.'}</p><div className="ns-actions"><button className="ns-secondary" onClick={invite}>Share room link</button>{host?<button className="ns-secondary" disabled={busy} onClick={endRoom}>End room</button>:<Link className="ns-secondary" to="/app">Leave room</Link>}</div><div className="settings-card">
  {error&&<p role="alert">{error}</p>}{!state&&!error&&<p role="status">Connecting…</p>}
  {track&&<><h2>{track.title}</h2><p>{track.artist}</p><PlaybackEqualizer playing={playing} large/><audio key={state.track} ref={audio} src={track.audio} preload="auto" controls={Boolean(host)} onLoadedMetadata={()=>sync()} onPlaying={()=>{setPlaying(true);publish(true)}} onPause={()=>{setPlaying(false);publish(false)}} onWaiting={()=>publish(false)} onSeeked={()=>publish(!audio.current?.paused&&audio.current?.readyState>=3)} onEnded={()=>{setPlaying(false);publish(false)}} onError={()=>setError('This recording could not play on this device.')}/>
  {!host&&<button className="ns-primary" onClick={()=>{setEnabled(true);sync(true)}}>{enabled?'Resync playback':'Enable playback'}</button>}</>}
