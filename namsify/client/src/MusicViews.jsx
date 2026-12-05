@@ -84,12 +84,10 @@ export function SettingsView({ username, profile, setProfile, logout, auto, setA
     <PageHeading title="Settings" />
     <div className="settings-grid">
       <section className="settings-card"><h2><Library size={21} />Listener profile</h2>
-        <p>{username ? 'Logged in as ' + username + ' on this device.' : 'You’re listening as a guest. This library stays in this browser.'}</p>
+        <p>{'Logged in as ' + username + ' on this device.'}</p>
         <label className="control-label" htmlFor="display-name">Display name</label>
-        <input id="display-name" maxLength={60} value={profile?.name || ''} onChange={e => setProfile({ name: e.target.value })} placeholder={username || 'Guest'} />
-        <div className="ns-actions">{username
-          ? <button className="ns-secondary" onClick={logout}>Log out</button>
-          : <><Link className="ns-primary" to="/login">Log in</Link><Link className="ns-secondary" to="/signup">Create a profile</Link></>}
+        <input id="display-name" maxLength={60} value={profile?.name || ''} onChange={e => setProfile({ name: e.target.value })} placeholder={username} />
+        <div className="ns-actions"><button className="ns-secondary" onClick={logout}>Log out</button>
           {profile?.name && <button className="ns-link" onClick={() => setProfile(null)}>Reset display name</button>}
         </div>
       </section>
