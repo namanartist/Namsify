@@ -19,6 +19,8 @@ import GlobalCatalog from './GlobalCatalog';
 import OpenArchive from './OpenArchive';
 import DJStudio from './DJStudio';
 import Dialog from './Dialog.jsx';
+import ArtistStudio, { ArtistCatalog } from './ArtistStudio.jsx';
+import { freshArtistTrack } from './artistApi.js';
 import './studio.css';
 import './power.css';
 
@@ -76,9 +78,14 @@ export default function App({ username, logout }){
   function find(q){setQuery(q);rememberQuery(q);navigate('search')}
   function toggleLike(t){if(!t)return;setLiked(v=>v.some(x=>x.id===t.id)?v.filter(x=>x.id!==t.id):[t,...v])}
   function enqueue(t){if(!t)return;setQueue(v=>v.some(x=>x.id===t.id)?v:[...v,t]);setNotice('Added to your queue')}
-  function start(t,collection){
+  async function start(t,collection){
     if(!t?.audio||!audio.current)return;failureGuard.current={id:t.id,count:0};if(page==='dj')navigate('home');
-    const a=audio.current;if(current&&current.id!==t.id&&session.current.seconds>0&&session.current.seconds<15)signal(current,'skipped');session.current={id:t.id,seconds:0,engaged:false,last:0};const token=++request.current;setNotice('');setCurrent(t);setProgress(0);setDuration(t.duration||0);setBuffering(true);
+    const a=audio.current;
+    if(t.provider==='Namsify Artists' && (!t.audioExpires || t.audioExpires < Date.now()+60000)){
+      const pending=++request.current;
+      try{t=await freshArtistTrack(t.id);if(pending!==request.current)return;}catch(e){if(pending===request.current)setNotice('Artist track unavailable.');return;}
+    }
+    if(current&&current.id!==t.id&&session.current.seconds>0&&session.current.seconds<15)signal(current,'skipped');session.current={id:t.id,seconds:0,engaged:false,last:0};const token=++request.current;setNotice('');setCurrent(t);setProgress(0);setDuration(t.duration||0);setBuffering(true);
     if(collection)setQueue(collection.some(x=>x.id===t.id)?collection:[t,...collection]);
     else setQueue(v=>v.some(x=>x.id===t.id)?v:[...v,t]);
     warmAudioOrigin(t.audio);a.preload='auto';a.src=t.audio;a.play().catch(e=>{if(token===request.current){setBuffering(false);setPlaying(false);if(e.name!=='AbortError')setNotice('Playback could not start. Try another track or press play again.')}});
@@ -183,7 +190,7 @@ export default function App({ username, logout }){
     <main id="workspace" className="ns-main" ref={mainRef} tabIndex="-1"><div className="ns-content" key={page + (listId || '')}>
       {page === 'shared' && <SharedTrack reference={decodeTrackRef(listId||'')} onPlay={start}/>}
       {page === 'together' && <ListenTogether key={listId||'new'} id={listId||''} current={current} catalog={catalog} go={navigate} notify={setNotice}/>}
-      {page === 'home' && <div className="ns-actions"><button className="ns-secondary" onClick={openRoom}><Users size={18}/>Listen together</button></div>}
+      {page === 'home' && <div className="ns-actions"><Link className="ns-secondary" to="/app/artists">Independent artists</Link><button className="ns-secondary" onClick={openRoom}><Users size={18}/>Listen together</button></div>}
       {page === 'home' && <HomeView {...{ catalog, loading, error, retry, find, start, tiles, personal, history, artists }} />}
       {page === 'search' && <>
         <PageHeading title="Search" />
@@ -224,8 +231,12 @@ export default function App({ username, logout }){
         {trackList(activeList.tracks, 'Use the plus beside a track to add it to this playlist.', track => setLists(v => v.map(item =>
           item.id === listId ? { ...item, tracks: item.tracks.filter(t => t.id !== track.id) } : item)))}
       </> : <><PageHeading title="Playlist unavailable" /><Link className="ns-secondary" to="/app/library">Open library</Link></>)}
+      {page === 'artist-studio' && <ArtistStudio onPlay={start} />}
+      {page === 'artists' && <ArtistCatalog onPlay={start} renderTracks={trackList} />}
+      {page === 'artist' && <ArtistCatalog artistId={listId} onPlay={start} renderTracks={trackList} />}
+      {page === 'profile' && <div className="ns-actions"><Link className="ns-secondary" to="/app/artist-studio">Artist Studio · Upload music</Link></div>}
       {page === 'profile' && <SettingsView {...{ username, profile, setProfile, logout, auto, setAuto, sleepMinutes, setSleepMinutes, sleepUntil, setSleepUntil }} notify={setNotice} />}
-      {!['home','search','trending','archive','for-you','library','liked','history','dj','playlist','profile','shared','together'].includes(page) &&
+      {!['home','search','trending','archive','for-you','library','liked','history','dj','playlist','profile','shared','together','artist-studio','artists','artist'].includes(page) &&
         <><PageHeading title="Page unavailable" /><Link className="ns-primary" to="/app">Open player</Link></>}
       <footer className="ns-footer"><Link to="/app">Namsify</Link><div><a href="https://audius.co" target="_blank" rel="noreferrer">Audius</a>
         <a href="https://archive.org" target="_blank" rel="noreferrer">Internet Archive</a><a href="/privacy.html" target="_blank" rel="noreferrer">Privacy</a><a href="/terms.html" target="_blank" rel="noreferrer">Terms</a></div></footer>
