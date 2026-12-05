@@ -46,3 +46,23 @@ em { font-family: var(--serif); font-weight: 400; letter-spacing: -.035em; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Keep vertical gestures inside the music app; don't reload the document. */
+html, body, #root { overscroll-behavior-y: none; }
+.ns-shell .ns-main, .ns-shell .ns-sidebar, .im-overlay { overscroll-behavior-y: none; }
+.ns-equalizer { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 2px; width: 1.2rem; height: 1.1rem; color: var(--accent); vertical-align: middle; }
+.ns-equalizer > i { width: 2px; height: 90%; background: currentColor; border-radius: 3px; transform: scaleY(.22); transform-origin: center; }
+.ns-equalizer[data-playing="true"] > i { animation: ns-eq-bounce .68s ease-in-out infinite alternate; }
+.ns-equalizer > i:nth-child(2) { animation-delay: -.31s; animation-duration: .47s; }
+.ns-equalizer > i:nth-child(3) { animation-delay: -.18s; animation-duration: .82s; }
+.ns-equalizer > i:nth-child(4) { animation-delay: -.43s; animation-duration: .56s; }
+.ns-equalizer > i:nth-child(5) { animation-delay: -.12s; animation-duration: .73s; }
+@keyframes ns-eq-bounce { 0% { transform: scaleY(.22); } 45% { transform: scaleY(1); } 100% { transform: scaleY(.42); } }
+.ns-eq-art { position: relative; }
+.ns-eq-art > .ns-equalizer { position: absolute; right: .4rem; bottom: .9rem; width: 2rem; height: 2rem; border-radius: 50%; background: #141315df; }
+.im-eq-strip { display: flex; align-items: center; justify-content: center; gap: .65rem; margin: -.6rem 0 1rem; color: var(--muted); font-size: .75rem; }
+.ns-equalizer.ns-equalizer-large { width: 3.6rem; height: 1.7rem; gap: 4px; }
+.ns-equalizer.ns-equalizer-large > i { width: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .ns-equalizer[data-playing="true"] > i { animation: none; transform: scaleY(.6); }
+}
