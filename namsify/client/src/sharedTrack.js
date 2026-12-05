@@ -7,9 +7,11 @@ export function trackRef(track) {
   if (track.provider==='Internet Archive' && /^archive:[A-Za-z0-9_.-]{1,180}:.{1,499}$/u.test(id)) return id;
   return null;
 }
+export function encodeTrackRef(ref){return btoa(String.fromCharCode(...new TextEncoder().encode(ref))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')}
+export function decodeTrackRef(value){try{if(!/^[A-Za-z0-9_-]{1,4000}$/.test(value))return '';return new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0)))}catch{return ''}}
 export function trackLink(track) {
   const ref=trackRef(track); if(!ref) throw Error('This track cannot be shared.');
-  return new URL('/app/shared/'+encodeURIComponent(ref),location.origin).href;
+  return new URL('/app/shared/'+encodeTrackRef(ref),location.origin).href;
 }
 export async function shareLink(url,title='Listen on Namsify') {
   if(navigator.share){try{await navigator.share({title,url});return 'Shared';}catch(e){if(e.name==='AbortError')return '';}}
