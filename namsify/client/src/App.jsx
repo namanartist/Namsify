@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Clock3, Disc3, Heart, ListMusic, Maximize2, Music2, Pause, Play, Plus, Repeat, Repeat1, Search, Shuffle, SkipBack, SkipForward, Volume2, VolumeX, X } from 'lucide-react';
 import { trending } from './musicApi';
 import { unifiedSearch as search, suggestPreset } from './smartAudio.js';
-import { fetchLyrics, lyricsEnabled } from './lyricsApi.js';
+import PlaybackEqualizer from './PlaybackEqualizer.jsx';
 import { useSaved } from './useLibrary.js';
 import { recommend, preferenceTerms } from './recommend';
 import { Sidebar, MobileNav, pagePath } from './WorkspaceNav.jsx';
@@ -12,7 +12,6 @@ import RegionalDiscovery from './RegionalDiscovery';
 import ImmersivePlayer from './ImmersivePlayer';
 import GlobalCatalog from './GlobalCatalog';
 import OpenArchive from './OpenArchive';
-import LyricsStudio from './LyricsStudio';
 import DJStudio from './DJStudio';
 import Dialog from './Dialog.jsx';
 import './studio.css';
@@ -70,7 +69,6 @@ export default function App({ username, logout }){
   function find(q){setQuery(q);rememberQuery(q);navigate('search')}
   function toggleLike(t){if(!t)return;setLiked(v=>v.some(x=>x.id===t.id)?v.filter(x=>x.id!==t.id):[t,...v])}
   function enqueue(t){if(!t)return;setQueue(v=>v.some(x=>x.id===t.id)?v:[...v,t]);setNotice('Added to your queue')}
-  useEffect(()=>{if(!current||!lyricsEnabled)return;const c=new AbortController();fetchLyrics(current,c.signal).catch(()=>{});return()=>c.abort()},[current?.id]);
   function start(t,collection){
     if(!t?.audio||!audio.current)return;failureGuard.current={id:t.id,count:0};if(page==='dj')navigate('home');
     const a=audio.current;if(current&&current.id!==t.id&&session.current.seconds>0&&session.current.seconds<15)signal(current,'skipped');session.current={id:t.id,seconds:0,engaged:false,last:0};const token=++request.current;setNotice('');setCurrent(t);setProgress(0);setDuration(t.duration||0);setBuffering(true);
@@ -143,7 +141,7 @@ export default function App({ username, logout }){
         <button className="ns-rowmain" onClick={() => active ? toggle() : start(track, items)}
           aria-label={(active && playing ? 'Pause ' : 'Play ') + track.title}>
           <span className="ns-number">{active && playing ? <Pause size={15} /> : index + 1}</span>
-          <Cover track={track} /><span className="ns-title"><strong>{track.title}</strong><small>{track.artist}</small></span>
+          <Cover track={track} />{active && <PlaybackEqualizer playing={playing && !buffering} />}<span className="ns-title"><strong>{track.title}</strong><small>{track.artist}</small></span>
           <span className="ns-genre">{track.genre}</span><span className="ns-time">{time(track.duration)}</span>
         </button>
         <IconBtn label={isLiked(track) ? 'Unlike' : 'Like'} active={isLiked(track)} onClick={() => toggleLike(track)}><Heart size={17} fill={isLiked(track) ? 'currentColor' : 'none'} /></IconBtn>
@@ -156,7 +154,7 @@ export default function App({ username, logout }){
   function tiles(items) {
     return <div className="ns-grid">{items.map(track => <button className="ns-tile" key={track.id}
       onClick={() => current?.id === track.id ? toggle() : start(track, items)}>
-      <Cover track={track} /><strong>{track.title}</strong><small>{track.artist}</small>
+      <div className="ns-eq-art"><Cover track={track} />{current?.id === track.id && <PlaybackEqualizer playing={playing && !buffering} />}</div><strong>{track.title}</strong><small>{track.artist}</small>
     </button>)}</div>;
   }
 
@@ -204,7 +202,6 @@ export default function App({ username, logout }){
       {page === 'library' && <LibraryView {...{ liked, history, lists, newName, setNewName, createList }} openQueue={() => setShowQueue(true)} />}
       {page === 'liked' && <><PageHeading title="Liked songs" detail={trackCount(liked.length)} />{trackList(liked, 'Tap the heart beside a track to save it here.')}</>}
       {page === 'history' && <><PageHeading title="Recently played" />{trackList(history, 'Your listening history will appear here after you play a track.')}</>}
-      {page === 'lyrics' && <><PageHeading title="Lyrics" /><LyricsStudio track={current} progress={progress} seek={seek} /></>}
       {page === 'dj' && <DJStudio preferredPreset={suggestPreset(current?.genre)} onActivate={() => audio.current?.pause()} />}
       {page === 'playlist' && (activeList ? <>
         <PageHeading title={activeList.name} detail={trackCount(activeList.tracks.length) + ' · Playlist'} />
@@ -214,14 +211,14 @@ export default function App({ username, logout }){
           item.id === listId ? { ...item, tracks: item.tracks.filter(t => t.id !== track.id) } : item)))}
       </> : <><PageHeading title="Playlist unavailable" /><Link className="ns-secondary" to="/app/library">Open library</Link></>)}
       {page === 'profile' && <SettingsView {...{ username, profile, setProfile, logout, auto, setAuto, sleepMinutes, setSleepMinutes, sleepUntil, setSleepUntil }} notify={setNotice} />}
-      {!['home','search','trending','archive','for-you','library','liked','history','lyrics','dj','playlist','profile'].includes(page) &&
+      {!['home','search','trending','archive','for-you','library','liked','history','dj','playlist','profile'].includes(page) &&
         <><PageHeading title="Page unavailable" /><Link className="ns-primary" to="/app">Open player</Link></>}
       <footer className="ns-footer"><Link to="/">Namsify</Link><div><a href="https://audius.co" target="_blank" rel="noreferrer">Audius</a>
         <a href="https://archive.org" target="_blank" rel="noreferrer">Internet Archive</a><a href="/privacy.html" target="_blank" rel="noreferrer">Privacy</a><a href="/terms.html" target="_blank" rel="noreferrer">Terms</a></div></footer>
     </div></main>
     {(current || queue.length > 0) && <section className="ns-player" aria-label="Music player">
       <button className="ns-playing" ref={miniRef} onClick={() => setExpanded(true)} disabled={!current} aria-label={current ? 'Expand ' + current.title : 'Nothing playing'}>
-        <Cover track={current} /><span><strong>{current?.title || 'Nothing playing'}</strong><small>{current?.artist || 'Play your queue'}</small></span>
+        <Cover track={current} /><span><strong>{current?.title || 'Nothing playing'}</strong><small>{current?.artist || 'Play your queue'}</small></span>{current && <PlaybackEqualizer playing={playing && !buffering} />}
       </button>
       <div className="ns-player-mid"><div className="ns-controls">
         <IconBtn label="Shuffle" active={shuffle} onClick={() => setShuffle(v => !v)}><Shuffle size={17} /></IconBtn>
