@@ -66,3 +66,5 @@ html, body, #root { overscroll-behavior-y: none; }
 @media (prefers-reduced-motion: reduce) {
   .ns-equalizer[data-playing="true"] > i { animation: none; transform: scaleY(.6); }
 }
+
+.ns-launch-state { min-height: 100dvh; display: grid; place-items: center; color: var(--text); background: var(--canvas); }
