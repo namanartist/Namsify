@@ -25,6 +25,8 @@ for (const page of publicPages) {
   if (preview) assert.ok(!markup.includes('data-chips="true"'));
 }
 assert.match(html, /<div id="root"><main/);
+assert.match(html, /href="\/android\.html"/);
+assert.ok(existsSync(join(dir,'android.html')) && existsSync(join(dir,'android-download.js')));
 assert.ok(html.includes('name="google-site-verification" content="qvJIaOWr4Gkg-JJvyFQHGrCYvkznjSd_eEUr4pzwq1U"'));
 assert.equal(manifest.start_url, '/app');
 assert.doesNotMatch(html, /<script[^>]+src="\/assets\/[^"]+\.js"/);
