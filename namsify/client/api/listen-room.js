@@ -6,8 +6,8 @@ const validToken=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{32}$/.test(x);
 const validRef=x=>typeof x==='string'&&(/^[a]:[A-Za-z0-9_-]{1,100}$/.test(x)||/^archive:[A-Za-z0-9_.-]{1,180}:.{1,499}$/u.test(x));
 const key=id=>'namsify:listen:'+id;
 async function redis(...command){
- const url=process.env.UPSTASH_REDIS_REST_URL, secret=process.env.UPSTASH_REDIS_REST_TOKEN;
- if(!url||!secret)throw Object.assign(Error('Listening rooms are not configured.'),{status:503});
+ const url=process.env.UPSTASH_REDIS_REST_URL||process.env.KV_REST_API_URL, secret=process.env.UPSTASH_REDIS_REST_TOKEN||process.env.KV_REST_API_TOKEN;
+ if(!url||!secret)throw Object.assign(Error('Listening rooms are temporarily unavailable: shared storage is not connected.'),{status:503});
  const res=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify(command),signal:AbortSignal.timeout(6000)});
  if(!res.ok)throw Error('Room storage unavailable');
  const out=await res.json();if(out.error)throw Error('Room storage unavailable');return out.result;
@@ -21,8 +21,9 @@ export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');
  if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
  try{
- const input=typeof req.body==='string'?JSON.parse(req.body):req.body;
- if(!input||typeof input!=='object')return res.status(400).json({error:'Invalid request'});
+ let input;
+ try { input=typeof req.body==='string'?JSON.parse(req.body):req.body; } catch { return res.status(400).json({error:'Invalid request'}); }
+ if(!input||typeof input!=='object'||Array.isArray(input))return res.status(400).json({error:'Invalid request'});
  if(input.action==='create'){
  const id=token(),host=token(),state={...snapshot(input),host:digest(host),version:1};
  const ok=await redis('SET',key(id),JSON.stringify(state),'NX','EX',ttl);
