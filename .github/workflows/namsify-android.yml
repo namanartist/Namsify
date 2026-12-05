@@ -1,10 +1,33 @@
 name: Namsify Android APK
 on:
+  push:
+    branches: [main]
+    paths: ['namsify/android/**', '.github/workflows/namsify-android.yml']
   pull_request:
     paths: ['namsify/android/**', '.github/workflows/namsify-android.yml']
   workflow_dispatch:
     inputs:
-      publish:
+      publish-preview:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Namsify-Android-test-apk
+      - name: Publish downloadable preview APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          cp app-debug.apk Namsify-Preview.apk
+          sha256sum Namsify-Preview.apk > Namsify-Preview.apk.sha256
+          TAG="android-preview-${GITHUB_SHA:0:12}"
+          gh release create "$TAG" Namsify-Preview.apk Namsify-Preview.apk.sha256 --target "$GITHUB_SHA" --prerelease --title "Namsify Android Preview" --notes "Debug-signed test APK. Separate preview app ID. Not a production release. Future preview builds may require uninstalling this one."
+  publish:
         description: 'Publish signed Android v1.0.0 release (requires signing secrets)'
         type: boolean
         default: false
@@ -22,9 +45,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Locate preinstalled Android SDK
+        run: |
+          set -eu
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          test -d "$SDK_ROOT"
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)
+          test -x "$SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
       - run: gradle -p namsify/android --no-daemon assembleDebug lintDebug
+      - name: Verify test APK signature
+        run: '"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose namsify/android/app/build/outputs/apk/debug/app-debug.apk'
       - uses: actions/upload-artifact@v4
         with:
           name: Namsify-Android-test-apk
@@ -44,8 +78,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Locate preinstalled Android SDK
+        run: |
+          set -eu
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          test -d "$SDK_ROOT"
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)
+          test -x "$SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
       - name: Build and verify signed release
         env:
           KEYSTORE_B64: ${{ secrets.NAMSIFY_KEYSTORE_B64 }}
