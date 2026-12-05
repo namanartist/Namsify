@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Disc3, Eye, EyeOff, Headphones, Library, LockKeyhole, Search, SlidersHorizontal } from 'lucide-react';
+import { Disc3, Download, Eye, EyeOff, Headphones, Library, LockKeyhole, Search, SlidersHorizontal } from 'lucide-react';
 import { createProfile, hasGuestLibrary, loginProfile } from './deviceProfiles.js';
 import turntable from './assets/turntable.webp';
 import { publicPages } from '../site.config.mjs';
@@ -36,6 +36,7 @@ export function Landing({ signedIn, artwork = turntable }) {
             <div className="entry-actions google-anno-skip">
               <Link className="button-dark" to="/app"><Headphones size={18} />{signedIn ? 'Open player' : 'Start listening'}</Link>
               <Link className="button-outline" to={signedIn ? '/app/profile' : '/login'}>{signedIn ? 'Your profile' : 'Log in'}</Link>
+              <a className="button-outline" href="/android.html"><Download size={18}/>Download APK</a>
             </div>
           </div>
         </div>
