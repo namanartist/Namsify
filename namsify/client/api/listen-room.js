@@ -34,7 +34,8 @@ export default async function handler(req,res){
  if(!raw)return res.status(404).json({error:'Room has ended or expired'});
  const current=JSON.parse(raw);
  if(input.action==='read')return res.status(200).json({state:publicState(current)});
- if(input.action!=='update'||!validToken(input.host)||!timingSafeEqual(Buffer.from(digest(input.host)),Buffer.from(current.host)))return res.status(403).json({error:'Only the room host can control playback'});
+ if(!['update','end'].includes(input.action)||!validToken(input.host)||!timingSafeEqual(Buffer.from(digest(input.host)),Buffer.from(current.host)))return res.status(403).json({error:'Only the room host can control playback'});
+ if(input.action==='end'){await redis('DEL',key(input.id));return res.status(200).json({ended:true});}
  const next={...snapshot(input),host:current.host,version:current.version+1};
  const changed=await redis('EVAL','if redis.call("GET",KEYS[1]) == ARGV[1] then redis.call("SET",KEYS[1],ARGV[2],"EX",ARGV[3]); return 1 else return 0 end','1',key(input.id),raw,JSON.stringify(next),String(ttl));
  if(changed!==1)return res.status(409).json({error:'Room changed; try again'});
