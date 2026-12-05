@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { AudioLines, Clock3, Compass, Disc3, Heart, Home, Library, ListMusic, Mic2, Radio, Search, Settings, SlidersHorizontal } from 'lucide-react';
+import { AudioLines, Clock3, Compass, Disc3, Heart, Home, Library, ListMusic, Radio, Search, Settings, SlidersHorizontal } from 'lucide-react';
 import { Brand } from './EntryPages.jsx';
 import { mobileNavigation } from './navigation.js';
 
@@ -12,7 +12,7 @@ const groups = [
     ['library', 'Library', Library], ['liked', 'Liked songs', Heart], ['history', 'Recently played', Clock3],
   ] },
   { label: 'Tools', items: [
-    ['archive', 'Open music', Disc3], ['lyrics', 'Lyrics', Mic2], ['dj', 'DJ Studio', SlidersHorizontal],
+    ['archive', 'Open music', Disc3], ['dj', 'DJ Studio', SlidersHorizontal],
   ] },
 ];
 const navigation = [...groups.flatMap(group => group.items), ['profile', 'Settings', Settings]];
