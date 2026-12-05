@@ -73,7 +73,7 @@ export function LibraryView({ liked, history, lists, newName, setNewName, create
       <ListMusic /><strong>{item.name}</strong><small>{trackCount(item.tracks.length)}</small></Link>)}</div>}</section>
     <section className="ns-section"><h2>Listening tools</h2><div className="tool-links">
       <Link to="/app/archive"><Disc3 />Open music</Link>
-      <Link to="/app/dj"><SlidersHorizontal />DJ Studio</Link><button onClick={openQueue}><ListMusic />Play queue</button>
+      <Link to="/app/dj"><SlidersHorizontal />DJ Studio</Link><Link to="/app/together"><Headphones />Listen together</Link><button onClick={openQueue}><ListMusic />Play queue</button>
       <Link to="/app/profile"><Settings />Settings</Link>
     </div></section>
   </>;
