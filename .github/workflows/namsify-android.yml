@@ -7,27 +7,7 @@ on:
     paths: ['namsify/android/**', '.github/workflows/namsify-android.yml']
   workflow_dispatch:
     inputs:
-      publish-preview:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: Namsify-Android-test-apk
-      - name: Publish downloadable preview APK
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -eu
-          cp app-debug.apk Namsify-Preview.apk
-          sha256sum Namsify-Preview.apk > Namsify-Preview.apk.sha256
-          TAG="android-preview-${GITHUB_SHA:0:12}"
-          gh release create "$TAG" Namsify-Preview.apk Namsify-Preview.apk.sha256 --target "$GITHUB_SHA" --prerelease --title "Namsify Android Preview" --notes "Debug-signed test APK. Separate preview app ID. Not a production release. Future preview builds may require uninstalling this one."
-  publish:
+      publish:
         description: 'Publish signed Android v1.0.0 release (requires signing secrets)'
         type: boolean
         default: false
@@ -63,6 +43,26 @@ jobs:
         with:
           name: Namsify-Android-test-apk
           path: namsify/android/app/build/outputs/apk/debug/app-debug.apk
+  publish-preview:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Namsify-Android-test-apk
+      - name: Publish downloadable preview APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          cp app-debug.apk Namsify-Preview.apk
+          sha256sum Namsify-Preview.apk > Namsify-Preview.apk.sha256
+          TAG="android-preview-${GITHUB_SHA:0:12}"
+          gh release create "$TAG" Namsify-Preview.apk Namsify-Preview.apk.sha256 --target "$GITHUB_SHA" --prerelease --title "Namsify Android Preview" --notes "Debug-signed test APK. Separate preview app ID. Not a production release. Future preview builds may require uninstalling this one."
   publish:
     if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
     needs: build
