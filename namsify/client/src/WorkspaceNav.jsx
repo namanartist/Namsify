@@ -32,7 +32,7 @@ function PageLink({ item }) {
 
 export function Sidebar({ name, username, lists, openQueue }) {
   return <aside className="ns-sidebar">
-    <Brand />
+    <Brand to="/app" />
     <nav className="rail-menu" aria-label="Main navigation">
       {groups.map(group => <div className="nav-group" key={group.label}>
         <p>{group.label}</p>
@@ -46,7 +46,7 @@ export function Sidebar({ name, username, lists, openQueue }) {
     </nav>
     <NavLink className="rail-profile" to="/app/profile" aria-label="Profile and settings">
       <span className="profile-initial">{(name || 'G').trim().slice(0, 1).toUpperCase() || 'G'}</span>
-      <span><strong>{name || 'Guest listener'}</strong><small>{username ? 'Device profile' : 'Guest library'}</small></span>
+      <span><strong>{name || 'Listener'}</strong><small>Device profile</small></span>
       <Settings size={18} />
     </NavLink>
   </aside>;
