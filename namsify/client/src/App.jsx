@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Clock3, Disc3, Heart, ListMusic, Maximize2, Music2, Pause, Play, Plus, Repeat, Repeat1, Search, Shuffle, SkipBack, SkipForward, Volume2, VolumeX, X } from 'lucide-react';
 import { trending } from './musicApi';
 import { unifiedSearch as search, suggestPreset } from './smartAudio.js';
-import { fetchLyrics, lyricsEnabled } from './lyricsApi.js';
+import PlaybackEqualizer from './PlaybackEqualizer.jsx';
+import { warmAudioOrigin } from './playbackWarmup.js';
 import { useSaved } from './useLibrary.js';
 import { recommend, preferenceTerms } from './recommend';
 import { Sidebar, MobileNav, pagePath } from './WorkspaceNav.jsx';
@@ -12,7 +13,6 @@ import RegionalDiscovery from './RegionalDiscovery';
 import ImmersivePlayer from './ImmersivePlayer';
 import GlobalCatalog from './GlobalCatalog';
 import OpenArchive from './OpenArchive';
-import LyricsStudio from './LyricsStudio';
 import DJStudio from './DJStudio';
 import Dialog from './Dialog.jsx';
 import './studio.css';
@@ -42,8 +42,10 @@ export default function App({ username, logout }){
   function signal(t,field){if(!t)return;setSignals(v=>({...v,[t.id]:{...v[t.id],[field]:Math.min(100,1+(v[t.id]?.[field]||0))}}))}
   function trackProgress(e){const pos=e.currentTarget.currentTime;setProgress(pos);const s=session.current;if(!current||s.id!==current.id)return;if(!e.currentTarget.paused)s.seconds+=Math.min(1,Math.max(0,pos-(s.last||0)));s.last=pos;if(!s.engaged&&s.seconds>=30){s.engaged=true;signal(current,'engaged')}}
 
-  useEffect(()=>{const ctl=new AbortController();setLoading(true);setError('');trending(ctl.signal).then(v=>{if(ctl.signal.aborted)return;setCatalog(v);if(!v.length)setError('No available tracks right now.')}).catch(e=>{if(!ctl.signal.aborted)setError(e.message)}).finally(()=>{if(!ctl.signal.aborted)setLoading(false)});return()=>ctl.abort()},[reload]);
+  useEffect(()=>{warmAudioOrigin('https://api.audius.co');const ctl=new AbortController();setLoading(true);setError('');trending(ctl.signal).then(v=>{if(ctl.signal.aborted)return;setCatalog(v);if(!v.length)setError('No available tracks right now.')}).catch(e=>{if(!ctl.signal.aborted)setError(e.message)}).finally(()=>{if(!ctl.signal.aborted)setLoading(false)});return()=>ctl.abort()},[reload]);
   useEffect(()=>{const ctl=new AbortController();const q=query.trim();setSearchError('');setResults([]);if(!q){setSearching(false);return()=>ctl.abort()}setSearching(true);const timer=setTimeout(()=>search(q,ctl.signal).then(v=>{if(!ctl.signal.aborted)setResults(v)}).catch(e=>{if(!ctl.signal.aborted)setSearchError(e.message)}).finally(()=>{if(!ctl.signal.aborted)setSearching(false)}),350);return()=>{clearTimeout(timer);ctl.abort()}},[query,reload]);
+  useEffect(()=>{warmAudioOrigin(catalog[0]?.audio);},[catalog]);
+  useEffect(()=>{const i=queue.findIndex(t=>t.id===current?.id);warmAudioOrigin(queue[i+1]?.audio);},[current?.id,queue]);
   useEffect(()=>{if(audio.current)audio.current.volume=Math.max(0,Math.min(1,Number(volume)||0))},[volume]);
   useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(''),5000);return()=>clearTimeout(timer)},[notice]);
   useEffect(() => {
@@ -70,13 +72,12 @@ export default function App({ username, logout }){
   function find(q){setQuery(q);rememberQuery(q);navigate('search')}
   function toggleLike(t){if(!t)return;setLiked(v=>v.some(x=>x.id===t.id)?v.filter(x=>x.id!==t.id):[t,...v])}
   function enqueue(t){if(!t)return;setQueue(v=>v.some(x=>x.id===t.id)?v:[...v,t]);setNotice('Added to your queue')}
-  useEffect(()=>{if(!current||!lyricsEnabled)return;const c=new AbortController();fetchLyrics(current,c.signal).catch(()=>{});return()=>c.abort()},[current?.id]);
   function start(t,collection){
     if(!t?.audio||!audio.current)return;failureGuard.current={id:t.id,count:0};if(page==='dj')navigate('home');
     const a=audio.current;if(current&&current.id!==t.id&&session.current.seconds>0&&session.current.seconds<15)signal(current,'skipped');session.current={id:t.id,seconds:0,engaged:false,last:0};const token=++request.current;setNotice('');setCurrent(t);setProgress(0);setDuration(t.duration||0);setBuffering(true);
     if(collection)setQueue(collection.some(x=>x.id===t.id)?collection:[t,...collection]);
     else setQueue(v=>v.some(x=>x.id===t.id)?v:[...v,t]);
-    a.src=t.audio;a.load();a.play().catch(e=>{if(token===request.current){setBuffering(false);setPlaying(false);if(e.name!=='AbortError')setNotice('Playback could not start. Try another track or press play again.')}});
+    warmAudioOrigin(t.audio);a.preload='auto';a.src=t.audio;a.play().catch(e=>{if(token===request.current){setBuffering(false);setPlaying(false);if(e.name!=='AbortError')setNotice('Playback could not start. Try another track or press play again.')}});
   }
   function toggle(){const a=audio.current;if(!a)return;if(page==='dj')navigate('home');if(!current){start(queue[0] || catalog[0], queue.length ? queue : catalog);return}if(!a.paused){a.pause();return}if(a.error){start(current);return}a.play().catch(()=>setNotice('Playback unavailable. Try another track.'))}
   function recoverAudio(){setPlaying(false);setBuffering(false);if(!current||page==='dj')return;const f=failureGuard.current;if(f.id!==current.id||f.count>0){setNotice('Track unavailable. Choose another song.');return}f.count++;setNotice('Track unavailable. Press play to retry or choose another.');}
@@ -143,7 +144,7 @@ export default function App({ username, logout }){
         <button className="ns-rowmain" onClick={() => active ? toggle() : start(track, items)}
           aria-label={(active && playing ? 'Pause ' : 'Play ') + track.title}>
           <span className="ns-number">{active && playing ? <Pause size={15} /> : index + 1}</span>
-          <Cover track={track} /><span className="ns-title"><strong>{track.title}</strong><small>{track.artist}</small></span>
+          <Cover track={track} />{active && <PlaybackEqualizer playing={playing && !buffering} />}<span className="ns-title"><strong>{track.title}</strong><small>{track.artist}</small></span>
           <span className="ns-genre">{track.genre}</span><span className="ns-time">{time(track.duration)}</span>
         </button>
         <IconBtn label={isLiked(track) ? 'Unlike' : 'Like'} active={isLiked(track)} onClick={() => toggleLike(track)}><Heart size={17} fill={isLiked(track) ? 'currentColor' : 'none'} /></IconBtn>
@@ -156,18 +157,19 @@ export default function App({ username, logout }){
   function tiles(items) {
     return <div className="ns-grid">{items.map(track => <button className="ns-tile" key={track.id}
       onClick={() => current?.id === track.id ? toggle() : start(track, items)}>
-      <Cover track={track} /><strong>{track.title}</strong><small>{track.artist}</small>
+      <div className="ns-eq-art"><Cover track={track} />{current?.id === track.id && <PlaybackEqualizer playing={playing && !buffering} />}</div><strong>{track.title}</strong><small>{track.artist}</small>
     </button>)}</div>;
   }
 
   return <div className="ns-shell">
     <a href="#workspace" className="skip-link">Skip to music</a>
-    <audio ref={audio} preload="metadata" onPlay={() => { setPlaying(true); setBuffering(false); }}
-      onPause={() => setPlaying(false)} onWaiting={() => setBuffering(true)}
+    <audio ref={audio} preload="auto" onPlay={() => { setPlaying(true); }}
+      onPause={() => { setPlaying(false); setBuffering(false); }} onWaiting={e => { if (!e.currentTarget.paused) setBuffering(true); }}
       onPlaying={() => {
+        setPlaying(true);
         setBuffering(false);
         if (current) setHistory(v => v[0]?.id === current.id ? v : [current, ...v.filter(x => x.id !== current.id)].slice(0, 50));
-      }} onCanPlay={() => setBuffering(false)} onTimeUpdate={trackProgress}
+      }} onTimeUpdate={trackProgress}
       onLoadedMetadata={e => { if (Number.isFinite(e.currentTarget.duration)) setDuration(e.currentTarget.duration); }}
       onEnded={() => next(true)} onError={recoverAudio} />
     <Sidebar lists={lists} name={profile?.name || username} username={username} openQueue={() => setShowQueue(true)} />
@@ -204,7 +206,6 @@ export default function App({ username, logout }){
       {page === 'library' && <LibraryView {...{ liked, history, lists, newName, setNewName, createList }} openQueue={() => setShowQueue(true)} />}
       {page === 'liked' && <><PageHeading title="Liked songs" detail={trackCount(liked.length)} />{trackList(liked, 'Tap the heart beside a track to save it here.')}</>}
       {page === 'history' && <><PageHeading title="Recently played" />{trackList(history, 'Your listening history will appear here after you play a track.')}</>}
-      {page === 'lyrics' && <><PageHeading title="Lyrics" /><LyricsStudio track={current} progress={progress} seek={seek} /></>}
       {page === 'dj' && <DJStudio preferredPreset={suggestPreset(current?.genre)} onActivate={() => audio.current?.pause()} />}
       {page === 'playlist' && (activeList ? <>
         <PageHeading title={activeList.name} detail={trackCount(activeList.tracks.length) + ' · Playlist'} />
@@ -214,14 +215,14 @@ export default function App({ username, logout }){
           item.id === listId ? { ...item, tracks: item.tracks.filter(t => t.id !== track.id) } : item)))}
       </> : <><PageHeading title="Playlist unavailable" /><Link className="ns-secondary" to="/app/library">Open library</Link></>)}
       {page === 'profile' && <SettingsView {...{ username, profile, setProfile, logout, auto, setAuto, sleepMinutes, setSleepMinutes, sleepUntil, setSleepUntil }} notify={setNotice} />}
-      {!['home','search','trending','archive','for-you','library','liked','history','lyrics','dj','playlist','profile'].includes(page) &&
+      {!['home','search','trending','archive','for-you','library','liked','history','dj','playlist','profile'].includes(page) &&
         <><PageHeading title="Page unavailable" /><Link className="ns-primary" to="/app">Open player</Link></>}
-      <footer className="ns-footer"><Link to="/">Namsify</Link><div><a href="https://audius.co" target="_blank" rel="noreferrer">Audius</a>
+      <footer className="ns-footer"><Link to="/app">Namsify</Link><div><a href="https://audius.co" target="_blank" rel="noreferrer">Audius</a>
         <a href="https://archive.org" target="_blank" rel="noreferrer">Internet Archive</a><a href="/privacy.html" target="_blank" rel="noreferrer">Privacy</a><a href="/terms.html" target="_blank" rel="noreferrer">Terms</a></div></footer>
     </div></main>
     {(current || queue.length > 0) && <section className="ns-player" aria-label="Music player">
       <button className="ns-playing" ref={miniRef} onClick={() => setExpanded(true)} disabled={!current} aria-label={current ? 'Expand ' + current.title : 'Nothing playing'}>
-        <Cover track={current} /><span><strong>{current?.title || 'Nothing playing'}</strong><small>{current?.artist || 'Play your queue'}</small></span>
+        <Cover track={current} /><span><strong>{current?.title || 'Nothing playing'}</strong><small>{current?.artist || 'Play your queue'}</small></span>{current && <PlaybackEqualizer playing={playing && !buffering} />}
       </button>
       <div className="ns-player-mid"><div className="ns-controls">
         <IconBtn label="Shuffle" active={shuffle} onClick={() => setShuffle(v => !v)}><Shuffle size={17} /></IconBtn>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Clock3, Disc3, Heart, Headphones, Library, ListMusic, Mic2, Play, Plus, Radio, Search, Settings, SlidersHorizontal } from 'lucide-react';
+import { Clock3, Disc3, Heart, Headphones, Library, ListMusic, Play, Plus, Radio, Search, Settings, SlidersHorizontal } from 'lucide-react';
 import RegionalDiscovery from './RegionalDiscovery.jsx';
 import InstallApp from './InstallApp.jsx';
 import turntable from './assets/turntable.webp';
@@ -72,7 +72,7 @@ export function LibraryView({ liked, history, lists, newName, setNewName, create
     </form>{lists.length > 0 && <div className="saved-lists">{lists.map(item => <Link to={'/app/playlist/' + encodeURIComponent(item.id)} key={item.id}>
       <ListMusic /><strong>{item.name}</strong><small>{trackCount(item.tracks.length)}</small></Link>)}</div>}</section>
     <section className="ns-section"><h2>Listening tools</h2><div className="tool-links">
-      <Link to="/app/archive"><Disc3 />Open music</Link><Link to="/app/lyrics"><Mic2 />Lyrics</Link>
+      <Link to="/app/archive"><Disc3 />Open music</Link>
       <Link to="/app/dj"><SlidersHorizontal />DJ Studio</Link><button onClick={openQueue}><ListMusic />Play queue</button>
       <Link to="/app/profile"><Settings />Settings</Link>
     </div></section>
@@ -84,12 +84,10 @@ export function SettingsView({ username, profile, setProfile, logout, auto, setA
     <PageHeading title="Settings" />
     <div className="settings-grid">
       <section className="settings-card"><h2><Library size={21} />Listener profile</h2>
-        <p>{username ? 'Logged in as ' + username + ' on this device.' : 'You’re listening as a guest. This library stays in this browser.'}</p>
+        <p>{'Logged in as ' + username + ' on this device.'}</p>
         <label className="control-label" htmlFor="display-name">Display name</label>
-        <input id="display-name" maxLength={60} value={profile?.name || ''} onChange={e => setProfile({ name: e.target.value })} placeholder={username || 'Guest'} />
-        <div className="ns-actions">{username
-          ? <button className="ns-secondary" onClick={logout}>Log out</button>
-          : <><Link className="ns-primary" to="/login">Log in</Link><Link className="ns-secondary" to="/signup">Create a profile</Link></>}
+        <input id="display-name" maxLength={60} value={profile?.name || ''} onChange={e => setProfile({ name: e.target.value })} placeholder={username} />
+        <div className="ns-actions"><button className="ns-secondary" onClick={logout}>Log out</button>
           {profile?.name && <button className="ns-link" onClick={() => setProfile(null)}>Reset display name</button>}
         </div>
       </section>

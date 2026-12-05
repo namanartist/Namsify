@@ -25,6 +25,8 @@ for (const page of publicPages) {
   if (preview) assert.ok(!markup.includes('data-chips="true"'));
 }
 assert.match(html, /<div id="root"><main/);
+assert.ok(html.includes('name="google-site-verification" content="qvJIaOWr4Gkg-JJvyFQHGrCYvkznjSd_eEUr4pzwq1U"'));
+assert.equal(manifest.start_url, '/app');
 assert.doesNotMatch(html, /<script[^>]+src="\/assets\/[^"]+\.js"/);
 const player = read('player.html');
 assert.match(player, /content="noindex,nofollow"/);

@@ -85,6 +85,10 @@ for (const page of publicPages) {
     ? shell.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace('<div id="root"></div>', '<div id="root">' + landing + '</div>')
     : read(file);
   let head = metadata(page);
+  if (page.path === '/') {
+    head += '\n<meta name="google-site-verification" content="qvJIaOWr4Gkg-JJvyFQHGrCYvkznjSd_eEUr4pzwq1U">';
+    head += '\n<script>if(window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true)location.replace("/app");</script>';
+  }
   if (page.chips) {
     head += '\n<meta name="google-adsense-account" content="' + publisherId + '">';
     head += '\n<script defer src="/public-page.js" data-origin="' + siteOrigin + '" data-chips="' + chipsEnabled + '"></script>';

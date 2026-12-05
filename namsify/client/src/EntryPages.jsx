@@ -54,11 +54,12 @@ export function Landing({ signedIn, artwork = turntable }) {
   </main>;
 }
 
-export function AuthPage({ creating, hint, onSuccess, onGuest }) {
+export function AuthPage({ creating, hint, onSuccess }) {
   const [username, setUsername] = useState(hint);
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
   const [copyGuest, setCopyGuest] = useState(false);
+  const [staySignedIn, setStaySignedIn] = useState(false);
   const [hasLibrary] = useState(hasGuestLibrary);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -79,7 +80,7 @@ export function AuthPage({ creating, hint, onSuccess, onGuest }) {
       const session = creating
         ? await createProfile(username, password, copyGuest)
         : await loginProfile(username, password);
-      if (active.current) onSuccess(session);
+      if (active.current) await onSuccess(session, staySignedIn);
     } catch (problem) {
       if (active.current) setError(problem.message || 'Could not open your device profile. Please try again.');
     } finally {
@@ -119,6 +120,8 @@ export function AuthPage({ creating, hint, onSuccess, onGuest }) {
                 <input type="checkbox" checked={copyGuest} onChange={e => setCopyGuest(e.target.checked)} />
                 Copy my guest library. The guest copy stays available.
               </label>}
+              <label className="copy-guest"><input type="checkbox" checked={staySignedIn} onChange={e => setStaySignedIn(e.target.checked)} />Stay signed in on this device for 30 days</label>
+              <small>Only select this on a trusted device. Logging out locks your library.</small>
               {error && <p className="form-error" role="alert">{error}</p>}
               <button type="submit" className="button-dark submit-profile" disabled={busy}>
                 {busy ? 'Opening your library…' : creating ? 'Create profile' : 'Log in'}
@@ -127,7 +130,6 @@ export function AuthPage({ creating, hint, onSuccess, onGuest }) {
             <p className="auth-switch">{creating ? 'Already have a profile?' : 'New to Namsify?'}{' '}
               <Link to={creating ? '/login' : '/signup'} state={location.state}>{creating ? 'Log in' : 'Create a profile'}</Link>
             </p>
-            <button type="button" className="guest-button" onClick={onGuest}><Headphones size={16} />Continue as guest</button>
           </div>
         </div>
         <div className="auth-art" aria-hidden="true"><img src={turntable} alt="" /></div>

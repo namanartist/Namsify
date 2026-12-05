@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { AudioLines, Clock3, Compass, Disc3, Heart, Home, Library, ListMusic, Mic2, Radio, Search, Settings, SlidersHorizontal } from 'lucide-react';
+import { AudioLines, Clock3, Compass, Disc3, Heart, Home, Library, ListMusic, Radio, Search, Settings, SlidersHorizontal } from 'lucide-react';
 import { Brand } from './EntryPages.jsx';
 import { mobileNavigation } from './navigation.js';
 
@@ -12,7 +12,7 @@ const groups = [
     ['library', 'Library', Library], ['liked', 'Liked songs', Heart], ['history', 'Recently played', Clock3],
   ] },
   { label: 'Tools', items: [
-    ['archive', 'Open music', Disc3], ['lyrics', 'Lyrics', Mic2], ['dj', 'DJ Studio', SlidersHorizontal],
+    ['archive', 'Open music', Disc3], ['dj', 'DJ Studio', SlidersHorizontal],
   ] },
 ];
 const navigation = [...groups.flatMap(group => group.items), ['profile', 'Settings', Settings]];
@@ -32,7 +32,7 @@ function PageLink({ item }) {
 
 export function Sidebar({ name, username, lists, openQueue }) {
   return <aside className="ns-sidebar">
-    <Brand />
+    <Brand to="/app" />
     <nav className="rail-menu" aria-label="Main navigation">
       {groups.map(group => <div className="nav-group" key={group.label}>
         <p>{group.label}</p>
@@ -46,7 +46,7 @@ export function Sidebar({ name, username, lists, openQueue }) {
     </nav>
     <NavLink className="rail-profile" to="/app/profile" aria-label="Profile and settings">
       <span className="profile-initial">{(name || 'G').trim().slice(0, 1).toUpperCase() || 'G'}</span>
-      <span><strong>{name || 'Guest listener'}</strong><small>{username ? 'Device profile' : 'Guest library'}</small></span>
+      <span><strong>{name || 'Listener'}</strong><small>Device profile</small></span>
       <Settings size={18} />
     </NavLink>
   </aside>;

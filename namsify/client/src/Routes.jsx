@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import App from './App.jsx';
 import { AuthPage, Landing } from './EntryPages.jsx';
-import { guestLibrary } from './deviceProfiles.js';
+import { forgetRememberedProfile, restoreRememberedProfile } from './deviceProfiles.js';
 import { LibraryContext } from './useLibrary.js';
 
 const hintKey = 'namsify.profile-to-unlock';
@@ -14,17 +14,25 @@ function readHint() {
 
 function Pages() {
   const [session, setSession] = useState(null);
+  const [restoring, setRestoring] = useState(true);
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const [hint, setHint] = useState(readHint);
   const [storageError, setStorageError] = useState('');
   const location = useLocation();
   const navigate = useNavigate();
-  const library = session || guestLibrary;
+  const library = session;
   const requested = location.state?.returnTo;
   const returnTo = typeof requested === 'string' && /^\/app(?:\/|$)/.test(requested) ? requested : '/app';
 
   useEffect(() => {
+    let active = true;
+    restoreRememberedProfile().then(profile => { if (active && profile) setSession(profile); }).catch(() => {}).finally(() => { if (active) setRestoring(false); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     function warnOnExit(event) {
-      if (library.unsaved) { event.preventDefault(); event.returnValue = ''; }
+      if (library?.unsaved) { event.preventDefault(); event.returnValue = ''; }
     }
     window.addEventListener('beforeunload', warnOnExit);
     return () => window.removeEventListener('beforeunload', warnOnExit);
@@ -45,31 +53,36 @@ function Pages() {
   function reportFailure() {
     setStorageError('Your last change could not be saved. Check the storage available to this browser.');
   }
-  function enter(profile) {
-    remember(profile?.username || '');
+  async function enter(profile, staySignedIn) {
+    if (!profile) return;
+    await forgetRememberedProfile();
+    if (staySignedIn) await profile.remember();
+    remember(profile.username);
     setSession(profile);
     setStorageError('');
-    if (!profile) navigate(returnTo, { replace: true });
   }
   async function logout() {
     try {
       await library.flush();
+      await forgetRememberedProfile();
       setSession(null);
       setStorageError('');
       navigate('/login', { replace: true });
     } catch { reportFailure(); }
   }
   const auth = creating => session ? <Navigate replace to={returnTo} /> : <AuthPage key={creating ? 'create' : 'login'}
-    creating={creating} hint={creating ? '' : hint} onSuccess={enter} onGuest={() => enter(null)} />;
+    creating={creating} hint={creating ? '' : hint} onSuccess={enter} />;
 
+  if (restoring && (standalone || location.pathname !== '/')) return <main className="ns-launch-state" role="status">Opening Namsify…</main>;
   return <LibraryContext.Provider value={{ library, reportFailure }}>
     <Routes>
-      <Route path="/" element={<Landing signedIn={Boolean(session)} />} />
+      <Route path="/" element={standalone ? <Navigate replace to="/app" /> : <Landing signedIn={Boolean(session)} />} />
       <Route path="/login" element={auth(false)} />
       <Route path="/signup" element={auth(true)} />
-      <Route path="/app/*" element={hint && !session
+      <Route path="/app/lyrics" element={<Navigate replace to="/app" />} />
+      <Route path="/app/*" element={!session
         ? <Navigate replace to="/login" state={{ returnTo: location.pathname }} />
-        : <App key={library.username || 'guest'} username={library.username} logout={logout} />} />
+        : <App key={library.username} username={library.username} logout={logout} />} />
       <Route path="*" element={<Navigate replace to="/" />} />
     </Routes>
     {storageError && <div className="storage-warning" role="alert">{storageError}
