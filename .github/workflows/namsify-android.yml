@@ -1,0 +1,72 @@
+name: Namsify Android APK
+on:
+  pull_request:
+    paths: ['namsify/android/**', '.github/workflows/namsify-android.yml']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish signed Android v1.0.0 release (requires signing secrets)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - run: gradle -p namsify/android --no-daemon assembleDebug lintDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Namsify-Android-test-apk
+          path: namsify/android/app/build/outputs/apk/debug/app-debug.apk
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Build and verify signed release
+        env:
+          KEYSTORE_B64: ${{ secrets.NAMSIFY_KEYSTORE_B64 }}
+          NAMSIFY_STORE_PASSWORD: ${{ secrets.NAMSIFY_STORE_PASSWORD }}
+          NAMSIFY_KEY_ALIAS: ${{ secrets.NAMSIFY_KEY_ALIAS }}
+          NAMSIFY_KEY_PASSWORD: ${{ secrets.NAMSIFY_KEY_PASSWORD }}
+        run: |
+          set -eu
+          : "${KEYSTORE_B64:?Missing signing keystore}"
+          : "${NAMSIFY_STORE_PASSWORD:?Missing store password}"
+          : "${NAMSIFY_KEY_ALIAS:?Missing alias}"
+          : "${NAMSIFY_KEY_PASSWORD:?Missing key password}"
+          export NAMSIFY_KEYSTORE_PATH="$RUNNER_TEMP/namsify.jks"
+          trap 'rm -f "$NAMSIFY_KEYSTORE_PATH"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$NAMSIFY_KEYSTORE_PATH"
+          chmod 600 "$NAMSIFY_KEYSTORE_PATH"
+          gradle -p namsify/android --no-daemon assembleRelease
+          cp namsify/android/app/build/outputs/apk/release/app-release.apk Namsify.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose Namsify.apk
+          sha256sum Namsify.apk > Namsify.apk.sha256
+      - name: Publish immutable versioned release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create android-v1.0.0 Namsify.apk Namsify.apk.sha256 --target "$GITHUB_SHA" --title "Namsify Android 1.0.0" --notes "Signed Android web-player wrapper. Requires internet and a Namsify device profile."
