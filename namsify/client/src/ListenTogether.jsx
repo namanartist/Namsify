@@ -1,0 +1,77 @@
+import React,{useEffect,useRef,useState} from 'react';
+import { Link } from 'react-router-dom';
+import { trackRef, resolveSharedTrack, shareLink } from './sharedTrack.js';
+import PlaybackEqualizer from './PlaybackEqualizer.jsx';
+
+async function api(input,signal){
+ const res=await fetch('/api/listen-room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal,cache:'no-store'});
+ const data=await res.json().catch(()=>({}));
+ if(!res.ok)throw Error(data.error||'Listening rooms unavailable.');
+ return data;
+}
+const hostKey=id=>'namsify-room-host:'+id;
+function readHost(id){try{return sessionStorage.getItem(hostKey(id))||''}catch{return ''}}
+function targetPosition(state){return Math.max(0,state.position+(state.playing?Math.max(0,state.serverNow-state.updatedAt)/1000:0))}
+export default function ListenTogether({id,current,catalog,go,notify}){
+ const [selection,setSelection]=useState(''),[host,setHost]=useState(()=>readHost(id)),[state,setState]=useState(null),[track,setTrack]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[enabled,setEnabled]=useState(false),[playing,setPlaying]=useState(false);
+ const audio=useRef(null),latest=useRef(null),pending=useRef(null),loaded=useRef(''),clock=useRef(0),failed=useRef(false);
+ const options=[...new Map([current,...catalog].filter(t=>trackRef(t)).map(t=>[trackRef(t),t])).entries()];
+ useEffect(()=>{setHost(readHost(id));setState(null);setTrack(null);setError('');setEnabled(false);latest.current=null;loaded.current='';pending.current=null;failed.current=false},[id]);
+ function apply(s){latest.current=s;clock.current=performance.now();setState(s)}
+ async function create(){
+  const ref=selection||trackRef(current)||options[0]?.[0];if(!ref)return;
+  setBusy(true);setError('');
+  try{const result=await api({action:'create',track:ref,playing:false,position:0});sessionStorage.setItem(hostKey(result.id),result.host);go('together',result.id)}
+  catch(e){setError(e.message)}finally{setBusy(false)}
+ }
+ useEffect(()=>{
+  if(!id)return;let alive=true;const controller=new AbortController();let timer;
+  async function poll(){
+   try{
+    const change=pending.current;
+    const el=audio.current;
+    let data;
+    if(host&&change){
+     data=await api({action:'update',id,host,...change},controller.signal);
+     if(pending.current===change)pending.current=null;
+    }else if(host&&latest.current&&el&&loaded.current===latest.current.track&&!el.paused){
+     data=await api({action:'update',id,host,track:loaded.current,position:el.currentTime||0,playing:!el.seeking&&el.readyState>=3},controller.signal);
+    }else data=await api({action:'read',id},controller.signal);
+    if(alive){apply(data.state);setError('')}
+   }catch(e){if(alive)setError(e.message)}
+   finally{if(alive)timer=setTimeout(poll,1200)}
+  }
+  poll();return()=>{alive=false;controller.abort();clearTimeout(timer)}
+ },[id,host]);
+ useEffect(()=>{
+  if(!state?.track)return;let alive=true;const c=new AbortController();const ref=state.track;
+  audio.current?.pause();setTrack(null);loaded.current='';failed.current=false;
+  resolveSharedTrack(ref,c.signal).then(t=>{if(alive){loaded.current=ref;setTrack(t)}}).catch(e=>{if(alive){failed.current=true;setError(e.message)}});
+  return()=>{alive=false;c.abort()}
+ },[state?.track]);
+ function sync(force=false){
+  const el=audio.current,s=latest.current;
+  if(!el||!s||!track||loaded.current!==s.track||host||!enabled&&!force||el.readyState<1)return;
+  const position=targetPosition(s)+(s.playing?(performance.now()-clock.current)/1000:0);
+  const capped=Number.isFinite(el.duration)?Math.min(position,Math.max(0,el.duration-.05)):position;
+  if(Math.abs(el.currentTime-capped)>.85)el.currentTime=capped;
+  if(s.playing&&el.paused)el.play().catch(()=>{setEnabled(false);});
+  else if(!s.playing&&!el.paused)el.pause();
+ }
+ useEffect(()=>{sync()},[state,track,enabled]);
+ function publish(nextPlaying){
+  const el=audio.current;
+  if(!host||!el||!loaded.current||loaded.current!==latest.current?.track)return;
+  pending.current={track:loaded.current,position:el.currentTime||0,playing:nextPlaying};
+ }
+ function choose(ref){if(!host||!ref)return;audio.current?.pause();pending.current={track:ref,position:0,playing:false};}
+ async function invite(){try{const msg=await shareLink(new URL('/app/together/'+id,location.origin).href,'Listen together on Namsify');if(msg)notify(msg)}catch(e){setError(e.message)}}
+ if(!id)return <section className="ns-section"><h1>Listen together.</h1><p>Start a private listening room and invite other phones or laptops. Each device streams from the original music provider.</p><div className="settings-card"><label className="control-label" htmlFor="room-track">Start with a song</label><select id="room-track" value={selection||trackRef(current)||options[0]?.[0]||''} onChange={e=>setSelection(e.target.value)}>{!options.length&&<option value="">Choose a track in the player first</option>}{options.map(([ref,t])=><option key={ref} value={ref}>{t.title} — {t.artist}</option>)}</select><div className="ns-actions"><button className="ns-primary" disabled={busy||!options.length} onClick={create}>{busy?'Creating…':'Create listening room'}</button></div>{error&&<p role="alert">{error}</p>}</div></section>;
+ return <section className="ns-section"><h1>Listen together.</h1><p>{host?'You are the host. Control the song, play, pause and seek.':'Following the host. Tap enable playback to start listening.'}</p><div className="ns-actions"><button className="ns-secondary" onClick={invite}>Share room link</button><Link className="ns-secondary" to="/app">Leave room</Link></div><div className="settings-card">
+ {error&&<p role="alert">{error}</p>}{!state&&!error&&<p role="status">Connecting…</p>}
+ {track&&<><h2>{track.title}</h2><p>{track.artist}</p><PlaybackEqualizer playing={playing} large/><audio key={state.track} ref={audio} src={track.audio} preload="auto" controls={Boolean(host)} onLoadedMetadata={()=>sync()} onPlaying={()=>{setPlaying(true);publish(true)}} onPause={()=>{setPlaying(false);publish(false)}} onWaiting={()=>publish(false)} onSeeked={()=>publish(!audio.current?.paused&&audio.current?.readyState>=3)} onEnded={()=>{setPlaying(false);publish(false)}} onError={()=>setError('This recording could not play on this device.')}/>
+ {!host&&<button className="ns-primary" onClick={()=>{setEnabled(true);sync(true)}}>{enabled?'Resync playback':'Enable playback'}</button>}</>}
+ {host&&<><label className="control-label" htmlFor="room-next-track">Change song</label><select id="room-next-track" value={state?.track||''} onChange={e=>choose(e.target.value)}><option value={state?.track||''}>{track?.title||'Current song'}</option>{options.filter(([ref])=>ref!==state?.track).map(([ref,t])=><option key={ref} value={ref}>{t.title} — {t.artist}</option>)}</select></>}
+ <p>Synchronization is approximate and depends on network conditions, browser autoplay rules and audio output latency.</p>
+ </div></section>
+}
